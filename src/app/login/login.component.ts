@@ -19,6 +19,10 @@ import { Constants } from '../constants';
 @Component({
     selector: 'app-login',
     imports: [CommonModule, AmplifyAuthenticatorModule],
+    // The root AuthenticatorService keeps the services and form config from the
+    // first visit: after a sign-out its machine skips INIT, so a second visit
+    // gets a form wired to the destroyed component (#1031). One per visit.
+    providers: [AuthenticatorService],
     templateUrl: './login.component.html',
     styleUrl: './login.component.scss'
 })

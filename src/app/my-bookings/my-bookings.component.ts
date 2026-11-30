@@ -118,8 +118,9 @@ export class MyBookingsComponent implements OnInit {
     const bookings = allBookings.filter(item => !BookingUtils.isInProgress(item));
 
     bookings.forEach(item => {
-      const rangeStart = DateTime.fromISO(item.startDate).startOf('day');
-      const rangeEnd = DateTime.fromISO(item.endDate).endOf('day');
+      // Booking dates are Pacific calendar days; read them in Pacific to match this.today
+      const rangeStart = DateTime.fromISO(item.startDate, { zone: 'America/Vancouver' }).startOf('day');
+      const rangeEnd = DateTime.fromISO(item.endDate, { zone: 'America/Vancouver' }).endOf('day');
       const isCancelled = BookingUtils.isCancelled(item);
       const hasEnded = this.today > rangeEnd;
       const hasStarted = this.today >= rangeStart;

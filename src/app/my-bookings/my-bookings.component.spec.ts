@@ -139,6 +139,30 @@ describe('MyBookingsComponent', () => {
     expect(component.activeBookings.length).toBe(0);
   });
 
+  it('reads booking dates as Pacific days, late in the Pacific evening', () => {
+    // 10pm Pacific is already the next day in UTC, where CI runs
+    component.today = DateTime.fromISO('2026-06-10T22:00', { zone: 'America/Vancouver' });
+    const booking = (bookingId: string, date: string) => ({
+      schema: 'booking',
+      bookingId,
+      status: 'confirmed',
+      activityType: 'dayuse',
+      activitySubType: 'trailUse',
+      startDate: date,
+      endDate: date
+    });
+
+    TestBed.inject(DataService).setItemValue(Constants.dataIds.MY_BOOKINGS_RESULT, {
+      items: [booking('tonight', '2026-06-10'), booking('tomorrow', '2026-06-11')]
+    });
+
+    component.processBookings();
+
+    expect(component.activeBookings.map(b => b.bookingId)).toEqual(['tonight']);
+    expect(component.upcomingBookings.map(b => b.bookingId)).toEqual(['tomorrow']);
+    expect(component.pastBookings.length).toBe(0);
+  });
+
   it('marks a booking as active when checkout time has not passed', () => {
     const today = DateTime.now().setZone('America/Vancouver');
     // Set checkout time to 1 hour in the future

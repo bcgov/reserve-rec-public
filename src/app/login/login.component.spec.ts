@@ -7,6 +7,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { AuthenticatorService } from '@aws-amplify/ui-angular';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -26,6 +27,13 @@ describe('LoginComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  // #1031: a shared authenticator kept the first visit's handlers after sign-out.
+  it('gives each visit its own authenticator', () => {
+    const second = TestBed.createComponent(LoginComponent);
+    expect(second.debugElement.injector.get(AuthenticatorService))
+      .not.toBe(fixture.debugElement.injector.get(AuthenticatorService));
   });
 
   // #796: a session started in another tab after this page loaded.

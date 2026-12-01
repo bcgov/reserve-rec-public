@@ -30,9 +30,9 @@ export class SearchPageComponent implements OnInit, OnDestroy {
     // { value: '/facility/bcparks_8/structure/2', display: 'Alouette Lake South Beach Day-Use Area' },
     // { value: '/facility/bcparks_8/structure/3', display: 'Gold Creek' },
     // { value: '/facility/bcparks_8/structure/4', display: 'West Canyon Trailhead' },
-    // { value: null, display: 'Mount Seymour Park', disabled: true },
+    { value: null, display: 'Mount Seymour Park', disabled: true },
     // { value: '/facility/bcparks_15/structure/1', display: 'Daily additional parking' },
-    // { value: '/facility/bcparks_15/structure/2', display: 'P1 and Lower P5' },
+    { value: '/facility/bcparks_15/structure/2', display: 'P1 and Lower P5' },
     { value: null, display: 'Joffre Lakes Park', disabled: true },
     { value: '/facility/bcparks_363/trail/1', display: 'Joffre Lakes' },
   ];

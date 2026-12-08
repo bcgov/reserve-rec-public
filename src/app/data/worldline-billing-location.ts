@@ -162,20 +162,23 @@ export function toWorldlineBillingLocation(
   const normalizedCountry = country.trim().toLowerCase();
   const normalizedProvince = province.trim().toLowerCase();
   const countryCode = COUNTRY_CODES[normalizedCountry];
+  const provinceCode = countryCode && normalizedProvince.startsWith(`${countryCode.toLowerCase()}-`)
+    ? normalizedProvince.slice(3)
+    : normalizedProvince;
 
   if (countryCode === 'CA') {
     return {
-      province: CANADIAN_PROVINCE_CODES[normalizedProvince] || province.trim(),
+      province: CANADIAN_PROVINCE_CODES[provinceCode] || province.trim(),
       country: countryCode,
     };
   }
 
   if (countryCode === 'US') {
     return {
-      province: US_STATE_CODES[normalizedProvince] || province.trim(),
+      province: US_STATE_CODES[provinceCode] || province.trim(),
       country: countryCode,
     };
   }
 
-  return { province: province.trim(), country: country.trim() };
+  return { province: '--', country: country.trim() };
 }

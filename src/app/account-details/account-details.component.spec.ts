@@ -13,9 +13,9 @@ const MOCK_USER = {
   'custom:streetAddress': '123 Main St',
   'custom:unitNumber': '4',
   'custom:city': 'Vancouver',
-  'custom:province': 'British Columbia',
+  'custom:province': 'CA-BC',
   'custom:postalCode': 'V9C 4G1',
-  'custom:country': 'Canada',
+  'custom:country': 'CA',
   'custom:mobilePhone': '6786786761',
   'custom:secondaryNumber': '6045550181',
   'custom:licensePlate': 'ABC123',
@@ -115,6 +115,10 @@ describe('AccountDetailsComponent', () => {
       expect(vehicleText('ABC123', 'Yukon')).toContain('ABC123, Yukon');
     });
 
+    it('shows a saved vehicle ISO code as a province name', () => {
+      expect(vehicleText('ABC123', 'CA-BC')).toContain('ABC123, British Columbia');
+    });
+
     it('shows the province when no plate is set', () => {
       const t = vehicleText('', 'Yukon');
       expect(t).toContain('Yukon');
@@ -148,50 +152,47 @@ describe('AccountDetailsComponent', () => {
       expect(formCount()).toBe(1);
     });
 
-    it('loads the saved country options and selects the saved province', () => {
+    it('loads the saved country options and selects the saved province', async () => {
       component.startEdit('contact');
       fixture.detectChanges();
+      await fixture.whenStable();
 
       const provinceSelect = (fixture.nativeElement as HTMLElement)
         .querySelector('#province-select') as HTMLSelectElement;
 
-      expect(component.filteredProvinces).toEqual(component.canadianProvinces);
-      expect(provinceSelect.value).toBe('British Columbia');
+      expect(component.filterProv.some(prov => prov.code === 'CA-BC')).toBeTrue();
+      expect(provinceSelect.value).toBe('CA-BC');
     });
 
     it('updates province options when changing away from the saved country', () => {
       component.startEdit('contact');
       fixture.detectChanges();
 
-      const countrySelect = (fixture.nativeElement as HTMLElement)
-        .querySelector('#country-select') as HTMLSelectElement;
-      countrySelect.value = 'United States of America';
-      countrySelect.dispatchEvent(new Event('change'));
+      component.contactForm.controls.country.setValue('US');
 
-      expect(component.filteredProvinces).toEqual(component.usStates);
+      expect(component.filterProv.some(prov => prov.code === 'US-WA')).toBeTrue();
+      expect(component.contactForm.controls.province.value).toBe('');
     });
 
-    it('sets and saves Other as the province/state when changing to another country', async () => {
+    it('allows and saves an empty province for a country without subdivisions', async () => {
       component.startEdit('contact');
       fixture.detectChanges();
 
-      const countrySelect = (fixture.nativeElement as HTMLElement)
-        .querySelector('#country-select') as HTMLSelectElement;
-      countrySelect.value = 'Algeria';
-      countrySelect.dispatchEvent(new Event('change'));
+      component.contactForm.controls.country.setValue('AI');
       fixture.detectChanges();
 
-      expect(component.contactForm.controls.province.value).toBe('Other');
+      expect(component.contactForm.controls.province.value).toBe('');
+      expect(component.contactForm.controls.province.valid).toBeTrue();
       const provinceSelect = (fixture.nativeElement as HTMLElement)
         .querySelector('#province-select') as HTMLSelectElement;
-      expect(provinceSelect.value).toBe('Other');
+      expect(provinceSelect.value).toBe('');
 
       await component.saveContact();
 
       expect(authService.updateUserProfile).toHaveBeenCalledWith(
         jasmine.objectContaining({
-          'custom:country': 'Algeria',
-          'custom:province': 'Other',
+          'custom:country': 'AI',
+          'custom:province': '',
         })
       );
     });
@@ -200,12 +201,23 @@ describe('AccountDetailsComponent', () => {
       component.startEdit('contact');
       fixture.detectChanges();
 
-      const countrySelect = (fixture.nativeElement as HTMLElement)
-        .querySelector('#country-select') as HTMLSelectElement;
-      countrySelect.value = 'United States of America';
-      countrySelect.dispatchEvent(new Event('change'));
+      component.contactForm.controls.country.setValue('US');
 
       expect(component.contactForm.controls.province.value).toBe('');
+      expect(component.contactForm.controls.province.invalid).toBeTrue();
+    });
+
+    it('requires a province again after switching back or clearing the country', () => {
+      component.startEdit('contact');
+      fixture.detectChanges();
+
+      component.contactForm.controls.country.setValue('AI');
+      expect(component.contactForm.controls.province.valid).toBeTrue();
+      component.contactForm.controls.country.setValue('CA');
+      expect(component.contactForm.controls.province.invalid).toBeTrue();
+      component.contactForm.controls.country.setValue(null);
+      expect(component.filterProv.length).toBe(0);
+      expect(component.contactForm.controls.province.invalid).toBeTrue();
     });
 
     it('hides the read-only vehicle details while editing vehicle', () => {
@@ -214,6 +226,51 @@ describe('AccountDetailsComponent', () => {
 
       expect(text()).not.toContain('ABC123, Yukon');
       expect(formCount()).toBe(1);
+    });
+
+    it('saves a selected vehicle code without changing contact details', async () => {
+      component.startEdit('vehicle');
+      fixture.detectChanges();
+      component.vehicleForm.controls.vehicleRegLocale.setValue('US-WA');
+
+      await component.saveVehicle();
+
+      expect(authService.updateUserProfile).toHaveBeenCalledWith(jasmine.objectContaining({
+        'custom:vehicleRegLocale': 'US-WA',
+      }));
+      expect(component.contactForm.controls.province.value).toBe('');
+    });
+
+    it('does not save an unselected vehicle search', async () => {
+      component.startEdit('vehicle');
+      component.vehicleForm.controls.vehicleRegLocale.setErrors({ selection: true });
+
+      await component.saveVehicle();
+
+      expect(authService.updateUserProfile).not.toHaveBeenCalled();
+    });
+
+    it('selects a vehicle region using the search without a dropdown chevron', async () => {
+      component.startEdit('vehicle');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement.querySelector('app-province-search') as HTMLElement;
+      const input = host.querySelector('input') as HTMLInputElement;
+      expect(getComputedStyle(input).backgroundImage).toBe('none');
+      expect(host.querySelector('button[aria-label="Clear province or state"]')).not.toBeNull();
+      input.focus();
+      input.value = 'British Columbia (Can';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const option = host.querySelector('typeahead-container button.dropdown-item') as HTMLButtonElement;
+      expect(option.textContent).toContain('British Columbia');
+      option.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(component.vehicleForm.controls.vehicleRegLocale.value).toBe('CA-BC');
     });
 
     it('restores the read-only view and removes the form after a successful save', async () => {

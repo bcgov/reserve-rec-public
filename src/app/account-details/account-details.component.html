@@ -74,9 +74,9 @@
                       <span>, {{ user['custom:unitNumber'] }}</span>
                     }</div>
                     <div>{{ user['custom:city'] }}@if (user['custom:province']) {
-                      <span>, {{ user['custom:province'] }}</span>
+                      <span>, {{ getProvinceName(user['custom:province']) }}</span>
                     } {{ user['custom:postalCode'] }}</div>
-                    <div>{{ user['custom:country'] }}</div>
+                    <div>{{ getCountryName(user['custom:country']) }}</div>
                   </div>
                 }
 
@@ -122,31 +122,27 @@
                     <div class="col-md-6"><ngds-text-input label="City" [control]="contactForm.get('city')" [disabled]="isBcsc"></ngds-text-input></div>
                     <div class="col-md-6"><ngds-text-input label="Postal or zip code" [control]="contactForm.get('postalCode')" [disabled]="isBcsc"></ngds-text-input></div>
                     <div class="col-md-6">
-                      <label class="form-label create-account-form-label" for="countrySelect">Country <span class="text-danger">*</span></label>
-                        <select
-                          id="country-select"
-                          class="form-select"
-                          formControlName="country"
-                          name="custom:country"
-                          (change)="onCountryChange($event)">
-                          <option value="">Select Country</option>
-                          @for (country of countries; track country) {
-                            <option [value]="country" [disabled]="!country">{{ country }}</option>
-                          }
-                        </select>
-
-
+                      <ngds-typeahead-input
+                        [control]="contactForm.get('country')"
+                        [selectionListItems]="allCountriesPicklist"
+                        label="Select country"
+                        placeholder="Select country"
+                        [emitValueChangeWhenNull]="true"
+                        [invalidConfig]="{ messages: { country: 'Please select a valid country.' } }"
+                        [resetButton]="true"
+                        (valueChange)="onCountryChange($event)">
+                      </ngds-typeahead-input>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label create-account-form-label" for="provinceSelect">Province or state <span class="text-danger">*</span></label>
+                      <label class="form-label create-account-form-label" for="province-select">Province or state @if (filterProv.length) { <span class="text-danger">*</span> }</label>
                       <select
                         id="province-select"
                         class="form-select"
                         formControlName="province"
                         name="custom:province">
                         <option value="">Select Province / State</option>
-                        @for (prov of filteredProvinces; track prov) {
-                          <option [value]="prov" [disabled]="!prov">{{ prov }}</option>
+                        @for (prov of filterProv; track prov) {
+                          <option [value]="prov.code" [disabled]="!prov.code">{{ prov.name }}</option>
                         }
                       </select>
                     </div>
@@ -226,7 +222,7 @@
             <div class="card-body">
               @if (editing !== 'vehicle') {
                 @if (user['custom:licensePlate'] || user['custom:vehicleRegLocale']) {
-                  <span>{{ user['custom:licensePlate'] }}@if (user['custom:licensePlate'] && user['custom:vehicleRegLocale']) {, }{{ user['custom:vehicleRegLocale'] }}</span>
+                  <span>{{ user['custom:licensePlate'] }}@if (user['custom:licensePlate'] && user['custom:vehicleRegLocale']) {, }{{ getProvinceName(user['custom:vehicleRegLocale']) }}</span>
                 } @else {
                   <span class="text-muted">No vehicle information added.</span>
                 }
@@ -236,22 +232,16 @@
                   <div class="fw-light row g-3">
                     <div class="col-md-6"><ngds-text-input label="Plate number" [control]="vehicleForm.get('licensePlate')"></ngds-text-input></div>
                     <div class="col-md-6">
-                      <label class="form-label create-account-form-label" for="provinceSelect">Province or state</label>
-                      <select
-                        id="provinceSelect"
-                        class="form-select"
-                        formControlName="vehicleRegLocale">
-                        name="custom:province">
-                        <option value="">Select Province / State</option>
-                        @for (provState of allProvincesStates; track provState) {
-                          <option [value]="provState" [disabled]="!provState">{{ provState }}</option>
-                        }
-                      </select>
+                      <app-province-search
+                        inputId="vehicle-region"
+                        label="Province or state"
+                        [control]="vehicleForm.controls.vehicleRegLocale">
+                      </app-province-search>
                     </div>
                   </div>
                   <div class="account-button-group d-flex justify-content-end gap-3 mt-4 pt-3">
                     <button type="button" class="btn btn-outline-primary" [disabled]="saving" (click)="cancelEdit()">Cancel</button>
-                    <button type="submit" class="btn btn-primary" [disabled]="saving">Save</button>
+                    <button type="submit" class="btn btn-primary" [disabled]="saving || vehicleForm.invalid">Save</button>
                   </div>
                 </form>
               }

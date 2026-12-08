@@ -130,7 +130,9 @@
               "src/styles.scss",
               "node_modules/maplibre-gl/dist/maplibre-gl.css"
             ],
-            "scripts": [],
+            "scripts": [
+              "node_modules/bootstrap/dist/js/bootstrap.bundle.min.js"
+            ],
             "karmaConfig": "karma.conf.js"
           }
         },

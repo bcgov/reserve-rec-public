@@ -257,7 +257,89 @@ describe('LoginComponent', () => {
           expect(errors).not.toBeNull();
           expect(component.summaryError).toContain('City');
         });
+
+        it('allows a blank province only for a country without subdivisions', async () => {
+          expect(await validate({ ...filled, 'custom:country': 'Anguilla', 'custom:province': '' })).toBeNull();
+          expect(await validate({ ...filled, 'custom:country': 'Canada', 'custom:province': '' })).not.toBeNull();
+          expect(component.provinceError).toBe('Province is required');
+        });
       });
+    });
+
+    it('clears the address province and error when the country changes or is edited', () => {
+      component.onCountryChange('CA');
+      component.provinceSearch = 'CA-BC';
+      component.provinceError = 'Province is required';
+      component.onCountryChange('AI');
+      expect(component.provinceSearch).toBe('');
+      expect(component.provinceError).toBe('');
+      expect(component.filterProv.length).toBe(0);
+
+      component.onCountryChange('CA');
+      const input = document.createElement('input');
+      input.value = 'Can';
+      input.addEventListener('input', event => component.onCountryInput(event));
+      input.dispatchEvent(new Event('input'));
+      expect(component.filterProv.length).toBe(0);
+    });
+
+    it('saves the selected vehicle ISO code without changing the address province', () => {
+      const updateForm = jasmine.createSpy('updateForm');
+      spyOnProperty(fixture.debugElement.injector.get(AuthenticatorService), 'updateForm', 'get').and.returnValue(updateForm);
+      component.onCountryChange('CA');
+      component.provinceSearch = 'CA-BC';
+      updateForm.calls.reset();
+
+      component.onVehicleRegProvinceSelected('US-WA');
+
+      expect(updateForm).toHaveBeenCalledOnceWith({ name: 'custom:vehicleRegLocale', value: 'US-WA' });
+      expect(component.provinceSearch).toBe('CA-BC');
+      expect(component.filterProv.some(prov => prov.code === 'CA-BC')).toBeTrue();
+      expect(component.vehicleProvinceSearch).toContain('Washington');
+
+      const input = document.createElement('input');
+      input.value = 'Wash';
+      input.addEventListener('input', event => component.onVehicleProvinceInput(event));
+      input.dispatchEvent(new Event('input'));
+      expect(updateForm.calls.mostRecent().args[0]).toEqual({ name: 'custom:vehicleRegLocale', value: '' });
+      expect(component.provinceSearch).toBe('CA-BC');
+    });
+
+    it('includes the vehicle ISO code in the submitted sign-up form data', async () => {
+      spyOn(TestBed.inject(AuthService), 'checkIfSignedIn').and.resolveTo();
+      await component.showBCParksSignUp();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const input = fixture.nativeElement.querySelector('#vehicleProvinceSelect') as HTMLInputElement;
+      input.focus();
+      input.value = 'British Columbia (Can';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const option = fixture.nativeElement.querySelector('typeahead-container button.dropdown-item') as HTMLButtonElement;
+      expect(option.textContent).toContain('British Columbia');
+      option.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const form = fixture.nativeElement.querySelector('amplify-sign-up form') as HTMLFormElement;
+      expect(form).not.toBeNull();
+      expect(new FormData(form).get('custom:vehicleRegLocale')).toBe('CA-BC');
+    });
+
+    it('rejects vehicle search text that was not selected', async () => {
+      component.vehicleProvinceSearch = 'Wash';
+      fixture.nativeElement.dispatchEvent(new Event('submit', { bubbles: true }));
+      const errors = await component.services.validateCustomSignUp({
+        email: 'someone@example.com', password: 'Passw0rd!', confirm_password: 'Passw0rd!',
+        given_name: 'Sam', family_name: 'Park', 'custom:mobilePhone': '2505550123',
+        'custom:streetAddress': '1 Main St', 'custom:city': 'Victoria',
+        'custom:province': 'CA-BC', 'custom:postalCode': 'V8W 9V1', 'custom:country': 'CA',
+      }, {});
+
+      expect(errors).not.toBeNull();
+      expect(component.vehicleProvinceError).toContain('Select a province');
     });
   });
 

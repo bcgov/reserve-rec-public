@@ -2,15 +2,16 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 
 import { FormGroup, ReactiveFormsModule, FormControl, Validators } from '@angular/forms';
 import { NgdsFormsModule } from '@digitalspace/ngds-forms';
-import { TypeaheadModule } from 'ngx-bootstrap/typeahead';
 import { StepperService } from '../../../services/stepper.service';
 import { CartItem } from '../../../../services/cart.service';
-import { CA_PROVINCES, US_STATES } from '../../../../data/geographical.data';
+import { getProvinceCodeFromName } from '../../../../utils/address-utils';
+import { ProvinceSearchComponent } from '../../../../shared/components/province-search/province-search.component';
+import { merge } from 'rxjs';
 
 @Component({
   selector: 'app-equipment-step',
   standalone: true,
-  imports: [ReactiveFormsModule, NgdsFormsModule, TypeaheadModule],
+  imports: [ReactiveFormsModule, NgdsFormsModule, ProvinceSearchComponent],
   templateUrl: './equipment-step.component.html',
   styleUrl: './equipment-step.component.scss'
 })
@@ -23,15 +24,13 @@ export class EquipmentStepComponent implements OnInit {
   @Output() stepCompleted = new EventEmitter<boolean>();
   @Output() stepValidated = new EventEmitter<boolean>();
   
-  provincesStates: string[] = [...CA_PROVINCES, ...US_STATES, 'Other'];
-  
   constructor(private stepperService: StepperService) {}
   
   ngOnInit(): void {
     this.initializeEquipmentFormControls();
 
     if (this.form) {
-      this.form.valueChanges.subscribe(() => {
+      merge(this.form.valueChanges, this.form.statusChanges).subscribe(() => {
         this.validateStep();
       });
     }
@@ -47,7 +46,10 @@ export class EquipmentStepComponent implements OnInit {
     if (!this.form.get('equipmentInfo')) {
       this.form.addControl('equipmentInfo', new FormGroup({
         licensePlate: new FormControl(this.user?.['custom:licensePlate'] || '', validators),
-        registeredProvince: new FormControl(this.user?.['custom:vehicleRegLocale'] || '', validators)
+        registeredProvince: new FormControl(
+          getProvinceCodeFromName(this.user?.['custom:vehicleRegLocale']) || this.user?.['custom:vehicleRegLocale'] || '',
+          validators
+        )
       }));
     }
 

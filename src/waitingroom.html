@@ -23,9 +23,27 @@
   <main class="container py-5">
 
     <!-- Loading -->
-    <div id="state-loading" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status" aria-label="Loading"></div>
-      <p class="mt-3 text-muted" id="loading-message">Joining the waiting room…</p>
+    <div id="state-loading" class="text-center">
+      <div id="loading-booking" class="py-5">
+        <div class="spinner-border text-primary" role="status" aria-label="Loading"></div>
+        <p class="mt-3 text-muted" id="loading-message">Joining the waiting room…</p>
+      </div>
+      <div id="loading-global" class="d-none">
+        <div class="card shadow-sm mx-auto wr-card bg-light">
+          <div class="card-body text-center py-4 px-3 px-sm-4">
+            <div class="wr-joining-dots d-flex justify-content-center gap-2 my-3" role="status" aria-label="Joining the queue">
+              <span aria-hidden="true"></span>
+              <span aria-hidden="true"></span>
+              <span aria-hidden="true"></span>
+            </div>
+            <h1 class="h6 fw-bold mt-4 mb-3">Joining the queue</h1>
+            <p class="small">
+              High demand is expected. You are being placed in a queue to help ensure fair access and maintain site performance.
+            </p>
+            <p class="small fw-bold mb-0">Leave this page open and do not refresh your browser.</p>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Pre-open (countdown) -->
@@ -82,7 +100,7 @@
 
     <!-- Admitted -->
     <div id="state-admitted" class="d-none">
-      <div class="card shadow-sm mx-auto wr-card border-success">
+      <div id="admitted-booking" class="card shadow-sm mx-auto wr-card border-success">
         <div class="card-body text-center py-4 px-4">
           <div class="wr-icon mb-3" aria-hidden="true">✅</div>
           <h1 class="card-title h3 text-success">You're Admitted!</h1>
@@ -90,14 +108,36 @@
           <div class="spinner-border spinner-border-sm text-success" role="status" aria-label="Claiming"></div>
         </div>
       </div>
+      <div id="admitted-global" class="d-none">
+        <div class="card shadow-sm mx-auto wr-card bg-light">
+          <div class="card-body text-center py-4 px-3 px-sm-4">
+            <h1 class="h5 fw-bold mb-0 wr-text-blue">You're being admitted!</h1>
+            <div class="wr-queue-underline mx-auto my-3" aria-hidden="true"></div>
+            <div class="bg-white border rounded py-3 px-2">
+              <svg class="text-success align-middle" width="64" height="64"
+                   viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <circle cx="32" cy="32" r="27" stroke="currentColor" stroke-width="5"></circle>
+                <path d="M21 33l8 8 15-20" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </div>
+            <div class="text-start small mt-4">
+              <p>You will be redirected to the park page shortly.</p>
+              <p class="mb-0">
+                If you are not redirected in 5 seconds,
+                <a id="mode2-continue-link" class="text-decoration-underline">please click here to manually continue</a>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Mode 2: Full-site queue (position display) -->
     <div id="state-mode2" class="d-none">
-      <div class="card shadow-sm mx-auto wr-card">
-        <div class="card-body text-center py-4 px-4">
-          <h1 class="card-title h3">High Demand</h1>
-          <p class="text-muted mb-3">This site is experiencing high demand. You are in the queue — access is being restored in batches.</p>
+      <div class="card shadow-sm mx-auto wr-card bg-light">
+        <div class="card-body text-center py-4 px-3 px-sm-4">
+          <h1 class="h5 fw-bold mb-0 wr-text-blue">You are in the queue</h1>
+          <div class="wr-queue-underline mx-auto my-3" aria-hidden="true"></div>
           <div id="mode2-countdown-block" class="d-none">
             <div id="mode2-countdown-live">
               <p class="mb-1">Opens in:</p>
@@ -112,18 +152,21 @@
             </p>
           </div>
           <div id="mode2-position-block">
-            <div class="wr-position mt-2">
-              <span class="wr-position-number" id="mode2-position-number" aria-live="polite">—</span>
-              <div class="text-muted" id="mode2-position-total"></div>
+            <div class="bg-white border rounded py-4 px-2">
+              <span class="wr-position-number fs-5" id="mode2-position-number" aria-live="polite">—</span>
+              <div class="small mt-1">people ahead of you</div>
             </div>
-            <div class="progress mt-4" style="height:8px" role="progressbar"
-                 aria-label="Queue progress" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-              <div class="progress-bar bg-success" id="mode2-progress-bar" style="width:0%"></div>
-            </div>
+            <div class="wr-queue-updated text-muted mt-2" id="mode2-last-updated"></div>
           </div>
-          <p class="text-muted small mt-3 mb-0">
-            <strong>Stay on this page</strong> — leaving will remove you from the queue.
-          </p>
+          <div class="text-start small mt-4">
+            <p>
+              There is currently a high volume of visitors accessing the site. To provide fair access and maintain site performance, visitors are being admitted in batches.
+            </p>
+            <p>Please note that entry to the park page does not guarantee availability.</p>
+            <p class="fw-bold mb-0">
+              Leave this page open and do not refresh your browser. Your queue position will update automatically.
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -140,11 +183,36 @@
     </div>
 
     <div id="state-error" class="d-none">
-      <div class="card shadow-sm mx-auto wr-card border-danger">
+      <div id="error-booking" class="card shadow-sm mx-auto wr-card border-danger">
         <div class="card-body text-center py-4 px-4">
           <h1 class="card-title h3 text-danger">Something went wrong</h1>
           <p class="text-muted" id="error-message">An unexpected error occurred.</p>
           <a href="./" class="btn btn-outline-primary mt-2">Return to Home</a>
+        </div>
+      </div>
+      <div id="error-global" class="d-none">
+        <div class="card shadow-sm mx-auto wr-card bg-light">
+          <div class="card-body text-center py-4 px-3 px-sm-4">
+            <h1 class="h5 fw-bold mb-0 wr-text-blue">Something went wrong</h1>
+            <div class="wr-queue-underline mx-auto my-3" aria-hidden="true"></div>
+            <div class="bg-white border rounded py-3 px-2">
+              <svg class="text-danger align-middle" width="64" height="64"
+                   viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <path d="M29 8a3.5 3.5 0 0 1 6 0l24 43a3.5 3.5 0 0 1-3 5H8a3.5 3.5 0 0 1-3-5Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"></path>
+                <path d="M32 23v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"></path>
+                <circle cx="32" cy="45" r="2.5" fill="currentColor"></circle>
+              </svg>
+            </div>
+            <div class="text-start small mt-4">
+              <p id="mode2-error-message">An unexpected error occurred.</p>
+              <a href="./" class="btn btn-sm btn-outline-primary">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"
+                     aria-hidden="true" class="me-1">
+                  <path d="M8 1 0 8h2v7h4v-5h4v5h4V8h2Z"></path>
+                </svg>Return to home page
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </div>

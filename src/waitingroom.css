@@ -15,6 +15,18 @@
   max-width: 500px;
 }
 
+.wr-global {
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+}
+
+.wr-joining-dots span {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background-color: var(--bcparks-blue);
+}
+
 /* ── Countdown ── */
 .wr-countdown {
   font-size: 3rem;
@@ -35,6 +47,20 @@
   font-weight: 700;
   color: var(--bcparks-blue);
   line-height: 1.1;
+}
+
+.wr-text-blue {
+  color: var(--bcparks-blue);
+}
+
+.wr-queue-underline {
+  width: 4rem;
+  height: 2px;
+  background-color: #FCBA19;
+}
+
+.wr-queue-updated {
+  font-size: 0.75rem;
 }
 
 /* ── Icon emojis ── */

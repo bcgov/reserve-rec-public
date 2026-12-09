@@ -39,8 +39,7 @@
   }
 
   function showError(msg) {
-    var el = document.getElementById('error-message');
-    if (el) el.textContent = msg || 'An unexpected error occurred.';
+    setText(isMode2 ? 'mode2-error-message' : 'error-message', msg || 'An unexpected error occurred.');
     showState('error');
     console.error('[WaitingRoom]', msg);
   }
@@ -461,7 +460,7 @@
         if (isMode2) {
           clearInterval(countdownInterval);
           showMode2Countdown(false);
-          updateMode2PositionDisplay(msg.position, msg.total);
+          updateMode2PositionDisplay(msg.position);
         } else {
           if (msg.queueStatus === 'releasing' || msg.queueStatus === 'randomizing') {
             showState(msg.queueStatus === 'randomizing' ? 'randomizing' : 'releasing');
@@ -512,18 +511,11 @@
     }
   }
 
-  function updateMode2PositionDisplay(position, total) {
-    var posEl = document.getElementById('mode2-position-number');
-    var totalEl = document.getElementById('mode2-position-total');
-    var bar = document.getElementById('mode2-progress-bar');
-
-    if (posEl) posEl.textContent = '#' + position;
-    if (totalEl) totalEl.textContent = 'of ' + total + ' people';
-    if (bar && total > 0) {
-      var pct = Math.max(0, Math.min(100, ((total - position) / total) * 100));
-      bar.style.width = pct + '%';
-      bar.setAttribute('aria-valuenow', Math.round(pct));
-    }
+  function updateMode2PositionDisplay(position) {
+    // The server sends a 1-based place in line; the design shows people ahead.
+    setText('mode2-position-number', (position - 1).toLocaleString('en-CA'));
+    var time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    setText('mode2-last-updated', 'Last updated at ' + time.replace(/\s/g, '').toLowerCase());
   }
 
   // ── Admission flow ────────────────────────────────────────────────────────
@@ -541,7 +533,9 @@
         }));
       }
       // Redirect to the Angular SPA booking flow (or home for Mode 2)
-      window.location.href = getReturnUrl();
+      var returnUrl = getReturnUrl();
+      document.getElementById('mode2-continue-link').href = returnUrl;
+      window.location.href = returnUrl;
     } catch (e) {
       if (e.sessionExpired) showSessionExpired();
       else showError('Failed to claim your admission: ' + e.message);
@@ -565,6 +559,16 @@
 
   // ── Init ──────────────────────────────────────────────────────────────────
   async function init() {
+    joinParams = getJoinParams();
+    isMode2 = joinParams.collectionId === 'MODE2' || !joinParams.collectionId || !joinParams.startDate;
+    if (isMode2) {
+      document.body.classList.replace('bg-light', 'bg-white');
+      document.querySelector('main').classList.replace('py-5', 'wr-global');
+    }
+    ['loading', 'admitted', 'error'].forEach(function (state) {
+      document.getElementById(state + '-booking').classList.toggle('d-none', isMode2);
+      document.getElementById(state + '-global').classList.toggle('d-none', !isMode2);
+    });
     showState('loading');
 
     try {
@@ -582,11 +586,8 @@
         return;
       }
 
-      // Step 3 — Parse queue params from URL
-      joinParams = getJoinParams();
-      if (!joinParams.collectionId || !joinParams.startDate) {
-        // Mode 2: no booking params — join the global site-access queue
-        isMode2 = true;
+      // Step 3 — Mode 2 joins the global site-access queue
+      if (isMode2) {
         joinParams = getMode2JoinParams();
       }
 

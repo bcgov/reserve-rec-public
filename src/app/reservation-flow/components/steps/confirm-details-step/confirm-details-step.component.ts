@@ -27,8 +27,8 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
   
   waiverRequired = false;
   winterConditionsCheck = false;
-  waiverUrl: string = '';
-  waiverFilename: string = '';
+  waiverUrl = '';
+  waiverFilename = '';
   
   private formSubscription: Subscription | null = null;
   
@@ -134,7 +134,6 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
         waiverVersion: this.waiverFilename,
         acceptedAt: new Date().toISOString()
       };
-      console.log('Updated CartItem with waiver data:', this.cartItem.waiver);
     }
     
     this.validateStep();

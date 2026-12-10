@@ -155,9 +155,12 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
       const facility = facilities.find(f => f.facilityId === this.cartItem?.facilityId);
       
       this.waiverRequired = facility?.winterLiabilityWaiver === true;
+
+      this.validateStep();
     } catch (error) {
       console.error('Error checking facility features:', error);
       this.waiverRequired = false;
+      this.validateStep();
     }
   }
   

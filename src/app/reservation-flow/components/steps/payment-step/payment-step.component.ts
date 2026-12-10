@@ -367,7 +367,7 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
         );
 
         const formValue = this.form?.value || {};
-        const bookingDetails = getBookingCompletionDetails(formValue);
+        const bookingDetails = getBookingCompletionDetails(formValue, this.cartItem?.waiver);
 
         const paymentPayload = {
           bookingId: this.bookingId,

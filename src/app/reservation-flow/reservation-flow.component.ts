@@ -423,10 +423,11 @@ export class ReservationFlowComponent implements OnInit, OnDestroy {
   }
 
   private getCompletionPayload(formValue: any, sessionId: string | null, queryTime: number): any {
+    const waiverData = this.cartItem?.waiver;
     return {
       sessionId: sessionId,
       queryTime: queryTime,
-      ...getBookingCompletionDetails(formValue)
+      ...getBookingCompletionDetails(formValue, waiverData)
     };
   }
 

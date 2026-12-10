@@ -16,6 +16,47 @@
           </div>
         </div>
       </div>
+      
+      <!-- Liability Waiver Link (if waiver required) -->
+      <div *ngIf="waiverRequired" class="alert alert-info mb-4 border border-1 border-primary px-4 py-3" role="alert">
+        <div class="d-flex">
+          <div class="me-2 flex-shrink-0">
+            <i class="text-primary fa-regular fa-circle-info"></i>
+          </div>
+          <div>
+            <div class="mb-1">
+              <a [href]="waiverUrl" target="_blank" rel="noreferrer noopener" class="text-dark">
+                <strong>Read the exclusion of liability waiver.</strong>
+              </a>
+            </div>
+            <div class="text-dark small">You must read the exclusion of liability waiver before continuing with your booking. The waiver outlines risks associated with visiting the park and the responsibilites you accept as a visitor.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Winter Conditions Warning (if waiver required) -->
+      <div *ngIf="waiverRequired" class="alert alert-warning mb-4 border border-1 border-warning px-4 py-3" role="alert">
+        <div class="d-flex">
+          <div class="me-2 flex-shrink-0">
+            <i class="fa-solid fa-triangle-exclamation text-warning"></i>
+          </div>
+          <div>
+            <div class="mb-2">
+              <strong class="text-dark">Prepare for winter conditions</strong>
+            </div>
+            <p class="mb-0 text-dark small">
+              Plan ahead for variations in weather. Extreme winter conditions, including snow and ice, can happen at any
+              time, and can cause injury if not adequately prepared for. Dress appropriately, including suitable clothing
+              and footwear for winter conditions (winter boots with grip and/or snow-traction cleats). Weather and road surface
+              conditions can change quickly. Be aware of your surroundings from the moment you exit your vehicle or the
+              shuttle bus. Please ensure all members of your party are aware of the above information and are prepared for
+              winter conditions.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      
 
       <app-cart-item [item]="cartItem"></app-cart-item>
 
@@ -30,6 +71,21 @@
             >
           <label class="form-check-label fs-6 m-0" for="acknowledgeDetails">
             I acknowledge that this information is correct and agree to the terms of the booking.
+          </label>
+        </div>
+      </div>
+
+      <!-- Winter Conditions Checkbox -->
+      <div *ngIf="waiverRequired" class="mt-4 mb-4 p-3 border border-1 rounded-1 border-medium-grey bg-light-blue-nav">
+        <div class="form-check align-items-center d-flex gap-3 justify-content-start">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="winterConditionsCheck"
+            (change)="onWinterConditionsCheckChange($any($event).target.checked)"
+            >
+          <label class="form-check-label fs-6 m-0" for="winterConditionsCheck">
+            I have read the liability waiver and acknowledge the above statements.
           </label>
         </div>
       </div>

@@ -379,6 +379,7 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
           vehicleInformation: bookingDetails.vehicleInformation,
           equipmentInformation: bookingDetails.equipmentInformation,
           smsOptIn: bookingDetails.smsOptIn,
+          waiver: bookingDetails.waiver,
           cardholderName: this.cardholderName.trim(),
           billingName: `${billingDetails.firstName} ${billingDetails.lastName}`,
           email: billingDetails.email,

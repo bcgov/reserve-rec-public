@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NgdsFormsModule } from '@digitalspace/ngds-forms';
 import { StepperService } from '../../../services/stepper.service';
+import { ConfigService } from '../../../../services/config.service';
+import { FacilityService } from '../../../../services/facility.service';
 import { CartItem } from '../../../../services/cart.service';
 import { Subscription } from 'rxjs';
 import { Constants } from '../../../../constants';
@@ -23,12 +25,22 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
   @Output() stepCompleted = new EventEmitter<boolean>();
   @Output() stepValidated = new EventEmitter<boolean>();
   
+  waiverRequired = false;
+  winterConditionsCheck = false;
+  waiverUrl: string = '';
+  waiverFilename: string = '';
+  
   private formSubscription: Subscription | null = null;
   
-  constructor(private stepperService: StepperService) {}
+  constructor(
+    private stepperService: StepperService,
+    private configService: ConfigService,
+    private facilityService: FacilityService
+  ) {}
   
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['cartItem']) {
+      this.checkWaiverRequired();
       this.validateStep();
     }
     if (changes['form'] && !changes['form'].firstChange) {
@@ -37,6 +49,11 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
   }
   
   ngOnInit(): void { 
+    const config = this.configService.config;
+    const assetsUrl = config['ASSETS_S3_URL'] || '/assets/email';
+    this.waiverFilename = config['WAIVER_FILENAME'] || 'waiver.pdf';
+    this.waiverUrl = `${assetsUrl}/${this.waiverFilename}`;
+    this.checkWaiverRequired();
     this.validateStep();
     this.setupFormValidation();
   }
@@ -90,11 +107,59 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
       
     // Check if user has acknowledged the booking details
     const acknowledgeDetails = this.form?.get('acknowledgeDetails')?.value;
+    
+    // Check if winter conditions acknowledgment is satisfied (only required if waiver is required)
+    const winterConditionsAcknowledged = this.isWinterConditionsAcknowledged();
 
-    const isValid = !!acknowledgeDetails;
+    const isValid = !!acknowledgeDetails && winterConditionsAcknowledged;
 
     this.stepperService.markStepValid(0, isValid);
     this.stepValidated.emit(isValid);
+  }
+  
+  private isWinterConditionsAcknowledged(): boolean {
+    if (this.waiverRequired) {
+      return this.winterConditionsCheck;
+    }
+    return true;
+  }
+  
+  onWinterConditionsCheckChange(checked: boolean): void {
+    this.winterConditionsCheck = checked;
+    
+    // Store waiver data on the cart item when checkbox changes
+    if (this.cartItem && this.waiverRequired) {
+      this.cartItem.waiver = {
+        waiverAccepted: checked,
+        waiverVersion: this.waiverFilename,
+        acceptedAt: new Date().toISOString()
+      };
+      console.log('Updated CartItem with waiver data:', this.cartItem.waiver);
+    }
+    
+    this.validateStep();
+  }
+  
+  private async checkWaiverRequired(): Promise<void> {
+    if (!this.cartItem?.collectionId || !this.cartItem?.facilityId) {
+      this.waiverRequired = false;
+      return;
+    }
+
+    try {
+      const facilityResponse = await this.facilityService.getFacility(
+        this.cartItem.collectionId
+      );
+      
+      // Filter to find the specific facility
+      const facilities = facilityResponse?.items || [];
+      const facility = facilities.find(f => f.facilityId === this.cartItem?.facilityId);
+      
+      this.waiverRequired = facility?.winterLiabilityWaiver === true;
+    } catch (error) {
+      console.error('Error checking facility features:', error);
+      this.waiverRequired = false;
+    }
   }
   
   goToNext(): void {

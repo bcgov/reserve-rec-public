@@ -51,6 +51,13 @@ export interface CartItem {
   sessionInitTime?: number;
   sessionExpiry?: number;
   holdLimits?: HoldLimits; // Absent means no limit applies
+  waiver?: {
+    waiverAccepted: boolean;
+    waiverVersion: string;
+    acceptedAt: string;
+  };
+  facilityName: string;
+  facilityId?: number;
   vehicleInformation: [
     {
       licensePlate: string,

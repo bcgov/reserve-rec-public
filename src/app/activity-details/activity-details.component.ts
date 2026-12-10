@@ -111,6 +111,7 @@ export class ActivityDetailsComponent implements OnInit, AfterContentChecked, On
       // step rendered "Product Name Unavailable".
       productName: this.data?.displayName || 'Activity',
       collectionId: this.collectionId || '',
+      facilityName: this.data?.displayName || 'Activity',
       activityType: this.activityType || '',
       dateRange: this.form.get('dateRange')?.value || ['', ''],
       startDate: this.getStartDate() || '',

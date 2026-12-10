@@ -164,6 +164,55 @@ describe('AccountDetailsComponent', () => {
       expect(provinceSelect.value).toBe('CA-BC');
     });
 
+    it('selects and saves legacy country and province names as codes', async () => {
+      authService.getCurrentUser.and.returnValue({
+        ...MOCK_USER, 'custom:country': 'Canada', 'custom:province': 'British Columbia',
+      });
+      component.startEdit('contact');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const provinceSelect = (fixture.nativeElement as HTMLElement)
+        .querySelector('#province-select') as HTMLSelectElement;
+      expect(component.contactForm.controls.country.value).toBe('CA');
+      expect(provinceSelect.value).toBe('CA-BC');
+
+      await component.saveContact();
+      expect(authService.updateUserProfile).toHaveBeenCalledWith(jasmine.objectContaining({
+        'custom:country': 'CA', 'custom:province': 'CA-BC',
+      }));
+    });
+
+    it('allows a BCSC user with a non-BC, non-Canadian address to save phone numbers', async () => {
+      authService.isBcscUser.and.returnValue(true);
+      authService.getCurrentUser.and.returnValue({
+        given_name: 'Test',
+        family_name: 'User',
+        email: 'test@test.com',
+        address: JSON.stringify({
+          street_address: '123 Main St', locality: 'Seattle', region: 'WA',
+          postal_code: '98101', country: 'US',
+        }),
+        'custom:mobilePhone': '2505550123',
+        'custom:secondaryNumber': '',
+      });
+      component.startEdit('contact');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const save = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('form button'))
+        .find(button => button.textContent?.trim() === 'Save') as HTMLButtonElement;
+      expect(save.disabled).toBeFalse();
+      save.click();
+      await fixture.whenStable();
+
+      expect(authService.updateUserProfile).toHaveBeenCalledWith({
+        'custom:mobilePhone': '+12505550123',
+        'custom:secondaryNumber': '',
+      });
+    });
+
     it('updates province options when changing away from the saved country', () => {
       component.startEdit('contact');
       fixture.detectChanges();

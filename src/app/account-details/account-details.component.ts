@@ -154,9 +154,9 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
         streetAddress: u['custom:streetAddress'] || address['street_address'] ||'',
         unitNumber: u['custom:unitNumber'] || '',
         city: u['custom:city'] || address['locality'] || '',
-        province: this.isBcsc ? bcscProvince : u['custom:province'] || '',
+        province: this.isBcsc ? bcscProvince : getProvinceCodeFromName(u['custom:province']) || u['custom:province'] || '',
         postalCode: u['custom:postalCode'] || address['postal_code'] || '',
-        country: this.isBcsc ? bcscCountry : u['custom:country'] || '',
+        country: this.isBcsc ? bcscCountry : getCountryCodeFromName(u['custom:country']) || u['custom:country'] || '',
         mobilePhone: u['custom:mobilePhone'] || '',
         secondaryNumber: u['custom:secondaryNumber'] || '',
       });
@@ -204,11 +204,16 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
     
     if (!v.given_name?.trim()) missingFields.push('Given names');
     if (!v.family_name?.trim()) missingFields.push('Surname');
-    if (!v.streetAddress?.trim()) missingFields.push('Street address');
-    if (!v.city?.trim()) missingFields.push('City');
-    if (this.validationService.validateProvince(v.province ?? '', v.country ?? '')) missingFields.push('Province or state');
-    if (!v.postalCode?.trim()) missingFields.push('Postal or zip code');
-    if (!v.country?.trim()) missingFields.push('Country');
+
+    // Address fields for non-BCSC users
+    if (!this.isBcsc) {
+      if (!v.streetAddress?.trim()) missingFields.push('Street address');
+      if (!v.city?.trim()) missingFields.push('City');
+      if (this.validationService.validateProvince(v.province ?? '', v.country ?? '')) missingFields.push('Province or state');
+      if (!v.postalCode?.trim()) missingFields.push('Postal or zip code');
+      if (!v.country?.trim()) missingFields.push('Country');
+    }
+
     if (!v.mobilePhone?.trim()) missingFields.push('Mobile phone');
     
     v.mobilePhone = normalizePhone(v.mobilePhone) ?? '';
@@ -225,7 +230,9 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
       });
       return;
     }
-    if (this.validationService.validateCountry(v.country ?? '')) {
+
+    // Validate country but only for non-BCSC users, since BCSC can't change it
+    if (!this.isBcsc && this.validationService.validateCountry(v.country ?? '')) {
       this.toastService.addMessage('Please select a valid country.', 'Validation Error', ToastTypes.ERROR);
       this.contactForm.controls.country.markAsTouched();
       return;

@@ -52,6 +52,8 @@ const US_STATE_CODES: Record<string, string> = {
   ct: 'CT',
   delaware: 'DE',
   de: 'DE',
+  'district of columbia': 'DC',
+  dc: 'DC',
   florida: 'FL',
   fl: 'FL',
   georgia: 'GA',
@@ -168,14 +170,14 @@ export function toWorldlineBillingLocation(
 
   if (countryCode === 'CA') {
     return {
-      province: CANADIAN_PROVINCE_CODES[provinceCode] || province.trim(),
+      province: CANADIAN_PROVINCE_CODES[provinceCode] || provinceCode.toUpperCase(),
       country: countryCode,
     };
   }
 
   if (countryCode === 'US') {
     return {
-      province: US_STATE_CODES[provinceCode] || province.trim(),
+      province: US_STATE_CODES[provinceCode] || provinceCode.toUpperCase(),
       country: countryCode,
     };
   }

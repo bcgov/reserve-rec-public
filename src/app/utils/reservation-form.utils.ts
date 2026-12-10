@@ -14,6 +14,11 @@ export interface BookingCompletionDetails {
   }[];
   equipmentInformation: string;
   smsOptIn: boolean;
+  waiver?: {
+    waiverAccepted: boolean;
+    waiverVersion: string;
+    acceptedAt: string;
+  };
 }
 
 // Identity fields (firstName, lastName, email, mobilePhone) are resolved
@@ -21,13 +26,13 @@ export interface BookingCompletionDetails {
 // them or the booking can be made to carry another user's identity
 // (Ref #480). Address fields stay client-provided since Cognito does not
 // reliably carry them for BCSC users.
-export function getBookingCompletionDetails(formValue: any): BookingCompletionDetails {
+export function getBookingCompletionDetails(formValue: any, waiverData?: any): BookingCompletionDetails {
   const addressInfo = formValue?.addressInfo || {};
   const equipmentInfo = formValue?.equipmentInfo || {};
   const licensePlate = (equipmentInfo.licensePlate || '').trim();
   const registeredProvince = (equipmentInfo.registeredProvince || '').trim();
 
-  return {
+  const result: BookingCompletionDetails = {
     namedOccupant: {
       contactInfo: {
         streetAddress: addressInfo.streetAddress || '',
@@ -43,4 +48,11 @@ export function getBookingCompletionDetails(formValue: any): BookingCompletionDe
     equipmentInformation: formValue?.equipmentDetails || formValue?.additionalEquipment || '',
     smsOptIn: Boolean(formValue?.smsOptIn)
   };
+
+  // Add waiver information if provided
+  if (waiverData) {
+    result.waiver = waiverData;
+  }
+
+  return result;
 }

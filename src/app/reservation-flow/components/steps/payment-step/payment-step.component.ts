@@ -367,7 +367,7 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
         );
 
         const formValue = this.form?.value || {};
-        const bookingDetails = getBookingCompletionDetails(formValue);
+        const bookingDetails = getBookingCompletionDetails(formValue, this.cartItem?.waiver);
 
         const paymentPayload = {
           bookingId: this.bookingId,
@@ -379,6 +379,7 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
           vehicleInformation: bookingDetails.vehicleInformation,
           equipmentInformation: bookingDetails.equipmentInformation,
           smsOptIn: bookingDetails.smsOptIn,
+          waiver: bookingDetails.waiver,
           cardholderName: this.cardholderName.trim(),
           billingName: `${billingDetails.firstName} ${billingDetails.lastName}`,
           email: billingDetails.email,

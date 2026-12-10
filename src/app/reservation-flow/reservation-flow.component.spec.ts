@@ -16,6 +16,7 @@ describe('ReservationFlowComponent', () => {
     activityId: 'activity-1',
     activityName: 'Test Activity',
     collectionId: 'collection-1',
+    facilityName: 'Test Facility',
     activityType: 'dayuse',
     dateRange: ['2026-11-06', '2026-11-06'],
     startDate: '2026-11-06',

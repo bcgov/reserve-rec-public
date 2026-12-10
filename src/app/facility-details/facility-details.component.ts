@@ -666,6 +666,8 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
         activityName: this.selectedActivityName || this.facility?.displayName || '',
         productName: selectedProductName,
         geozoneName: this.facility?.displayName || '',
+        facilityName: this.facility?.displayName || '', //Feels like something is wrong here. Creating ticket investigate after.
+        facilityId: this.facility?.facilityId,
         dateRange: [date, date],
         startDate: date,
         equipmentInformation: '',

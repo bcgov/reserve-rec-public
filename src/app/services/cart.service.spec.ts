@@ -18,6 +18,7 @@ describe('CartService booking release', () => {
     activityId: 'a1',
     activityName: 'Activity',
     collectionId: 'c1',
+    facilityName: 'Facility',
     activityType: 'dayuse',
     dateRange: ['2026-08-27', '2026-08-27'],
     startDate: '2026-08-27',

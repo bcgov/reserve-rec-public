@@ -38,9 +38,8 @@
     });
   }
 
+  // The card shows fixed copy; the detail goes to the console only.
   function showError(msg) {
-    var el = document.getElementById('error-message');
-    if (el) el.textContent = msg || 'An unexpected error occurred.';
     showState('error');
     console.error('[WaitingRoom]', msg);
   }
@@ -367,7 +366,6 @@
         continue;
       }
       if (!result || !result.retry) return result;
-      setText('loading-message', 'Busy, retrying…');
       await new Promise(function (resolve) { setTimeout(resolve, joinRetryDelayMs(attempt)); });
     }
   }
@@ -461,7 +459,7 @@
         if (isMode2) {
           clearInterval(countdownInterval);
           showMode2Countdown(false);
-          updateMode2PositionDisplay(msg.position, msg.total);
+          updateMode2PositionDisplay(msg.position);
         } else {
           if (msg.queueStatus === 'releasing' || msg.queueStatus === 'randomizing') {
             showState(msg.queueStatus === 'randomizing' ? 'randomizing' : 'releasing');
@@ -512,18 +510,14 @@
     }
   }
 
-  function updateMode2PositionDisplay(position, total) {
-    var posEl = document.getElementById('mode2-position-number');
-    var totalEl = document.getElementById('mode2-position-total');
-    var bar = document.getElementById('mode2-progress-bar');
-
-    if (posEl) posEl.textContent = '#' + position;
-    if (totalEl) totalEl.textContent = 'of ' + total + ' people';
-    if (bar && total > 0) {
-      var pct = Math.max(0, Math.min(100, ((total - position) / total) * 100));
-      bar.style.width = pct + '%';
-      bar.setAttribute('aria-valuenow', Math.round(pct));
-    }
+  // Positions are 1-based, so the number of people ahead is position - 1.
+  function updateMode2PositionDisplay(position) {
+    var ahead = Math.max(0, position - 1);
+    setText('mode2-ahead-number', ahead.toLocaleString('en-CA'));
+    setText('mode2-ahead-label', (ahead === 1 ? 'person' : 'people') + ' ahead of you');
+    var time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    setText('mode2-last-updated', 'Last updated at ' + time.toLowerCase().replace(/\s/g, ''));
+    document.getElementById('mode2-last-updated').classList.remove('d-none');
   }
 
   // ── Admission flow ────────────────────────────────────────────────────────
@@ -540,8 +534,12 @@
           admittedAt:   result.admittedAt,
         }));
       }
-      // Redirect to the Angular SPA booking flow (or home for Mode 2)
-      window.location.href = getReturnUrl();
+      // Redirect to the Angular SPA booking flow (or home for Mode 2); the link is the
+      // manual fallback, shown only once the claim is stored so it can't skip it.
+      var returnUrl = getReturnUrl();
+      document.getElementById('admitted-link').href = returnUrl;
+      document.getElementById('admitted-fallback').classList.remove('d-none');
+      window.location.href = returnUrl;
     } catch (e) {
       if (e.sessionExpired) showSessionExpired();
       else showError('Failed to claim your admission: ' + e.message);
@@ -569,8 +567,6 @@
 
     try {
       // Step 1 — Fetch config (no auth required)
-      var loadMsg = document.getElementById('loading-message');
-      if (loadMsg) loadMsg.textContent = 'Loading configuration…';
       config = await fetchConfig();
 
       // Step 2 — Get JWT from Amplify localStorage
@@ -600,7 +596,6 @@
       }
 
       // Step 4 — Join the queue
-      if (loadMsg) loadMsg.textContent = 'Joining the waiting room…';
       var joinResult = await joinWithRetry(joinParams);
       if (!joinResult) return;   // redirected to login
 

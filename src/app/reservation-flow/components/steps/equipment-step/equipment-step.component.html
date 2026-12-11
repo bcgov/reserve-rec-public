@@ -28,21 +28,13 @@
       </div>
       <div class="col-md-6 mb-0">
         <div class="mb-2 mb-lg-0">
-          <label for="registeredProvince" class="form-label">
-            Province, state or territory
-            @if (!isParkingPass) {
-            (optional)
-            } @else {
-              <span class="text-danger">*</span>
-            }
-          </label>
-          <input id="registeredProvince" type="text" class="form-control"
-            [class.is-invalid]="form?.get('equipmentInfo')?.get('registeredProvince')?.invalid && form?.get('equipmentInfo')?.get('registeredProvince')?.touched"
-            placeholder="Start typing to search..."
-            [formControl]="$any(form?.get('equipmentInfo')?.get('registeredProvince'))" [typeahead]="provincesStates"
-            [typeaheadOptionsLimit]="5" [typeaheadMinLength]="1" />
-          @if (form?.get('equipmentInfo')?.get('registeredProvince')?.invalid && form?.get('equipmentInfo')?.get('registeredProvince')?.touched) {
-            <div class="invalid-feedback">Province, state or territory is required.</div>
+          @if (form?.get('equipmentInfo.registeredProvince'); as regionControl) {
+            <app-province-search
+              inputId="equipment-region"
+              [label]="isParkingPass ? 'Province, state or territory' : 'Province, state or territory (optional)'"
+              [required]="isParkingPass"
+              [control]="regionControl">
+            </app-province-search>
           }
         </div>
       </div>

@@ -6,6 +6,7 @@ import { FeatureFlagService } from '../../services/feature-flag.service';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { ConfirmationModalComponent } from '../../shared/components/confirmation-modal/confirmation-modal.component';
 import { BookingUtils } from '../../utils/booking-utils';
+import { getProvinceNameFromCode } from '../../utils/address-utils';
 
 @Component({
   selector: 'app-cart-item',
@@ -15,6 +16,7 @@ import { BookingUtils } from '../../utils/booking-utils';
   styleUrl: './cart-item.component.scss'
 })
 export class CartItemComponent implements OnInit {
+  getProvinceName = getProvinceNameFromCode;
   @Input() item!: CartItem;
   @Input() removeBool: boolean;
   @Output() removeItem = new EventEmitter<string>();

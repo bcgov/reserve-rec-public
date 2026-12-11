@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { normalizePhone } from '../utils/phone-utils';
+import { allProvinces, getCountryCodeFromName } from '../utils/address-utils';
 
 export interface SignUpFormData {
   email: string;
@@ -125,19 +126,25 @@ export class AuthValidationService {
     if (!city?.trim()) {
       return 'City is required';
     }
-    // Only letters and spaces allowed
-    const cityRegex = /^[a-zA-Z\s-]+$/;
+    // Only letters (any language) and spaces allowed
+    const cityRegex = /^[\p{L}\s-]+$/u;
     if (!cityRegex.test(city)) {
       return 'City can only contain letters, spaces, and hyphens';
     }
     return '';
   }
 
-  validateProvince(province: string): string {
-    if (!province?.trim()) {
-      return 'Province is required';
-    }
-    return '';
+  /**
+   * Returns error if province is required but missing.
+   * @param province
+   * @param country 
+   * @returns error message if invalid, empty string otherwise
+   */
+  validateProvince(province: string, country: string): string {
+    const countryCode = getCountryCodeFromName(country);
+    const hasProvinces = allProvinces.some(p => p.parent === countryCode);
+    if (countryCode && !hasProvinces) return '';
+    return province?.trim() ? '' : 'Province is required';
   }
 
   validatePostalCode(postalCode: string): string {
@@ -156,6 +163,9 @@ export class AuthValidationService {
     if (!country?.trim()) {
       return 'Country is required';
     }
+    if (!getCountryCodeFromName(country)) {
+      return 'Please select a valid country';
+    }
     return '';
   }
 
@@ -170,7 +180,7 @@ export class AuthValidationService {
       homePhoneError: this.validatePhoneNumber(input.homePhone ?? '', 'Home phone number'),
       streetAddressError: this.validateStreetAddress(input.streetAddress),
       cityError: this.validateCity(input.city),
-      provinceError: this.validateProvince(input.province),
+      provinceError: this.validateProvince(input.province, input.country),
       postalCodeError: this.validatePostalCode(input.postalCode),
       countryError: this.validateCountry(input.country),
     };

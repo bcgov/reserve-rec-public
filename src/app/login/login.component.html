@@ -168,17 +168,22 @@
               </div>
               <div class="row">
                 <div class="col-md-6">
-                  <label class="form-label create-account-form-label" for="countrySelect">Country</label>
-                  <select
+                  <label class="form-label create-account-form-label" for="countrySelect" >
+                    Country
+                  </label>
+                  <input
                     id="countrySelect"
-                    class="form-select create-account-dropdown"
+                    class="form-control create-account-dropdown"
                     name="custom:country"
-                    (change)="onCountryChange($event)">
-                    <option value="">Select Country</option>
-                    @for (country of countries; track country) {
-                      <option [value]="country" [disabled]="!country">{{ country }}</option>
-                    }
-                  </select>
+                    [(ngModel)]="countrySearch"
+                    [ngModelOptions]="{ standalone: true }"
+                    [typeahead]="allCountriesPicklist"
+                    typeaheadOptionField="display"
+                    [typeaheadOptionsLimit]="5"
+                    [typeaheadMinLength]="1"
+                    (input)="onCountryInput($event)"
+                    (typeaheadOnSelect)="onCountrySelected($event.item.value)"
+                    (change)="validateCountry($event)">
                   @if (countryError) {
                     <div class="form-error">
                       {{ countryError }}
@@ -191,16 +196,16 @@
                     id="provinceSelect"
                     class="form-select create-account-dropdown"
                     name="custom:province"
+                    [(ngModel)]="provinceSearch"
+                    [ngModelOptions]="{ standalone: true }"
                     (change)="validateProvince($event)">
                     <option value="">Select Province / State</option>
-                    @for (prov of filteredProvinces; track prov) {
-                      <option [value]="prov" [disabled]="!prov">{{ prov }}</option>
+                    @for (prov of filterProv; track prov) {
+                      <option [value]="prov.code" [disabled]="!prov">{{ prov.name }}</option>
                     }
                   </select>
                   @if (provinceError) {
-                    <div class="form-error">
-                      {{ provinceError }}
-                    </div>
+                    <div class="form-error">{{ provinceError }}</div>
                   }
                 </div>
               </div>
@@ -250,21 +255,26 @@
                 [required]="false">
               </amplify-text-field>
               <div class="col-12">
-                <label class="form-label create-account-form-label" for="provinceSelect">Province or state</label>
-                <select
-                  id="provinceSelect"
-                  class="form-select create-account-dropdown"
-                  name="custom:vehicleRegLocale"
-                  (change)="validateProvince($event)">
-                  <option value="">Select Province / State</option>
-                  @for (provState of allProvincesStates; track provState) {
-                    <option [value]="provState" [disabled]="!provState">{{ provState }}</option>
-                  }
-                </select>
-                @if (provinceError) {
-                  <div class="form-error">
-                    {{ provinceError }}
-                  </div>
+                <label class="form-label create-account-form-label" for="vehicleProvinceSelect" >
+                  Province or state
+                </label>
+                <input
+                  id="vehicleProvinceSelect"
+                  class="form-control create-account-dropdown"
+                  [(ngModel)]="vehicleProvinceSearch"
+                  [ngModelOptions]="{ standalone: true }"
+                  [typeahead]="allProvincesPicklist"
+                  typeaheadOptionField="display"
+                  [typeaheadOptionsLimit]="5"
+                  [typeaheadMinLength]="2"
+                  (input)="onVehicleProvinceInput($event)"
+                  (typeaheadOnSelect)="onVehicleRegProvinceSelected($event.item.value)"
+                >
+                @if (vehicleProvinceError) {
+                  <div class="form-error">{{ vehicleProvinceError }}</div>
+                }
+                @if (selectedVehicleProvinceCode) {
+                  <input type="hidden" name="custom:vehicleRegLocale" [value]="selectedVehicleProvinceCode">
                 }
               </div>
               <input

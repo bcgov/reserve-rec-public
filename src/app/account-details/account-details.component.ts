@@ -2,8 +2,8 @@ import { ChangeDetectorRef, Component, DestroyRef, inject, OnDestroy, OnInit } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { NgdsFormsModule } from '@digitalspace/ngds-forms';
-import { CA_PROVINCES, US_STATES, COUNTRIES } from '../data/geographical.data';
 import { AuthService } from '../services/auth.service';
+import { AuthValidationService } from '../services/auth-validation.service';
 import { ToastService, ToastTypes } from '../services/toast.service';
 import { BreadcrumbComponent } from '../shared/breadcrumb/breadcrumb.component';
 import { AccountVerificationComponent } from '../shared/components/account-verification/account-verification.component';
@@ -11,13 +11,15 @@ import { debounceTime } from 'rxjs/operators';
 import { Utils } from '../utils/utils';
 import { normalizePhone } from '../utils/phone-utils';
 import { ActivatedRoute, Router } from '@angular/router';
+import { allCountriesPicklist, allProvinces, getCountryCodeFromName, getCountryNameFromCode, getProvinceCodeFromName, getProvinceNameFromCode } from '../utils/address-utils';
+import { ProvinceSearchComponent } from '../shared/components/province-search/province-search.component';
 
 type EditSection = 'contact' | 'vehicle' | null;
 
 @Component({
   selector: 'app-account-details',
   standalone: true,
-  imports: [BreadcrumbComponent, ReactiveFormsModule, NgdsFormsModule, AccountVerificationComponent],
+  imports: [BreadcrumbComponent, ReactiveFormsModule, NgdsFormsModule, AccountVerificationComponent, ProvinceSearchComponent],
   templateUrl: './account-details.component.html',
   styleUrl: './account-details.component.scss'
 })
@@ -54,7 +56,16 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
     private cd: ChangeDetectorRef,
     private route: ActivatedRoute,
     private router: Router,
+    private validationService: AuthValidationService,
   ) {
+    this.contactForm.controls.country.setValidators([
+      Validators.required,
+      control => this.validationService.validateCountry(control.value ?? '') ? { country: true } : null,
+    ]);
+    this.contactForm.controls.province.setValidators(control =>
+      this.validationService.validateProvince(control.value ?? '', this.contactForm.controls.country.value ?? '')
+        ? { required: true } : null
+    );
     this.setupNameFormatter(this.contactForm.controls.given_name);
     this.setupNameFormatter(this.contactForm.controls.family_name);
     this.setupPhoneFormatter(this.contactForm.controls.mobilePhone);
@@ -62,34 +73,29 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
 
   }
 
-  countries: string[] = COUNTRIES
-  canadianProvinces: string[] = CA_PROVINCES
-  usStates: string[] = US_STATES
+  public allCountriesPicklist = allCountriesPicklist
 
-  allProvincesStates: string[] = ['Other', '', ...CA_PROVINCES, '', ...US_STATES];
-  filteredProvinces: string[] = [];
+  public getCountryName = getCountryNameFromCode;
+  public getProvinceName = getProvinceNameFromCode;
+
+  filterProv: typeof allProvinces = [];
+  private selectedCountryCode: string | undefined;
   
-  onCountryChange(event: Event): void {
-    const selected = (event.target as HTMLSelectElement).value;
-    this.updateProvinceOptions(selected);
-
-    const province = this.contactForm.controls.province;
-    if (selected && selected !== 'Canada' && selected !== 'United States of America') {
-      province.setValue('Other');
-    } else if (!this.filteredProvinces.includes(province.value ?? '')) {
-      province.setValue('');
-    }
+  private updateProvinceOptions(country: string | null): void {
+    const code = getCountryCodeFromName(country);
+    this.filterProv = code
+      ? allProvinces.filter(prov => prov.parent === code)
+      : [];
+    this.selectedCountryCode = code;
+    this.contactForm.controls.province.updateValueAndValidity();
+    this.cd.detectChanges();
   }
 
-  private updateProvinceOptions(country: string | null): void {
-    if (country === 'Canada') {
-      this.filteredProvinces = this.canadianProvinces;
-    } else if (country === 'United States of America') {
-      this.filteredProvinces = this.usStates;
-    } else {
-      this.filteredProvinces = ['Other'];
+  onCountryChange(countryCode: string | null): void {
+    if (getCountryCodeFromName(countryCode) !== this.selectedCountryCode) {
+      this.contactForm.controls.province.setValue('');
     }
-    this.cd.detectChanges();
+    this.updateProvinceOptions(countryCode);
   }
 
   async ngOnInit(): Promise<void> {
@@ -138,8 +144,8 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
       address = u.address;
     }
 
-    const bcscProvince = address?.['region'] === 'BC' ? 'British Columbia' : 'Other';
-    const bcscCountry = address?.['country'] === 'CA' ? 'Canada' : 'Other';
+    const bcscCountry = address?.['country'] === 'CA' ? 'CA' : '';
+    const bcscProvince = address?.['region'] === 'BC' ? 'CA-BC' : '';
 
     if (section === 'contact') {
       this.contactForm.reset({
@@ -148,9 +154,9 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
         streetAddress: u['custom:streetAddress'] || address['street_address'] ||'',
         unitNumber: u['custom:unitNumber'] || '',
         city: u['custom:city'] || address['locality'] || '',
-        province: this.isBcsc ? bcscProvince : u['custom:province'] || '',
+        province: this.isBcsc ? bcscProvince : getProvinceCodeFromName(u['custom:province']) || u['custom:province'] || '',
         postalCode: u['custom:postalCode'] || address['postal_code'] || '',
-        country: this.isBcsc ? bcscCountry : u['custom:country'] || '',
+        country: this.isBcsc ? bcscCountry : getCountryCodeFromName(u['custom:country']) || u['custom:country'] || '',
         mobilePhone: u['custom:mobilePhone'] || '',
         secondaryNumber: u['custom:secondaryNumber'] || '',
       });
@@ -167,7 +173,7 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
     } else {
       this.vehicleForm.reset({
         licensePlate: u['custom:licensePlate'] || '',
-        vehicleRegLocale: u['custom:vehicleRegLocale'] || '',
+        vehicleRegLocale: getProvinceCodeFromName(u['custom:vehicleRegLocale']) || u['custom:vehicleRegLocale'] || '',
       });
       this.updateProvinceOptions(this.contactForm.controls.country.value || u["custom:country"]);
     }
@@ -198,11 +204,16 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
     
     if (!v.given_name?.trim()) missingFields.push('Given names');
     if (!v.family_name?.trim()) missingFields.push('Surname');
-    if (!v.streetAddress?.trim()) missingFields.push('Street address');
-    if (!v.city?.trim()) missingFields.push('City');
-    if (!v.province?.trim()) missingFields.push('Province or state');
-    if (!v.postalCode?.trim()) missingFields.push('Postal or zip code');
-    if (!v.country?.trim()) missingFields.push('Country');
+
+    // Address fields for non-BCSC users
+    if (!this.isBcsc) {
+      if (!v.streetAddress?.trim()) missingFields.push('Street address');
+      if (!v.city?.trim()) missingFields.push('City');
+      if (this.validationService.validateProvince(v.province ?? '', v.country ?? '')) missingFields.push('Province or state');
+      if (!v.postalCode?.trim()) missingFields.push('Postal or zip code');
+      if (!v.country?.trim()) missingFields.push('Country');
+    }
+
     if (!v.mobilePhone?.trim()) missingFields.push('Mobile phone');
     
     v.mobilePhone = normalizePhone(v.mobilePhone) ?? '';
@@ -217,6 +228,13 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
           this.contactForm.get(key)?.markAsTouched();
         }
       });
+      return;
+    }
+
+    // Validate country but only for non-BCSC users, since BCSC can't change it
+    if (!this.isBcsc && this.validationService.validateCountry(v.country ?? '')) {
+      this.toastService.addMessage('Please select a valid country.', 'Validation Error', ToastTypes.ERROR);
+      this.contactForm.controls.country.markAsTouched();
       return;
     }
 
@@ -243,6 +261,10 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
   }
 
   async saveVehicle(): Promise<void> {
+    if (this.vehicleForm.invalid) {
+      this.vehicleForm.markAllAsTouched();
+      return;
+    }
     const v = this.vehicleForm.getRawValue();
     await this.save({
       'custom:licensePlate': v.licensePlate ?? '',

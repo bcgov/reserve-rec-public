@@ -50,7 +50,7 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
   
   ngOnInit(): void { 
     const config = this.configService.config;
-    const assetsUrl = config['ASSETS_S3_URL'] || '/assets/email';
+    const assetsUrl = config['ASSETS_S3_URL'] || '/assets/images';
     this.waiverFilename = config['WAIVER_FILENAME'] || 'waiver.pdf';
     this.waiverUrl = `${assetsUrl}/${this.waiverFilename}`;
     this.checkWaiverRequired();

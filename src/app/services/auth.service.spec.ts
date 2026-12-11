@@ -186,6 +186,16 @@ describe('AuthService', () => {
     expect(check).toHaveBeenCalledTimes(2);
   });
 
+  it('drops the waiting room admission on sign-out so the next account queues for its own', async () => {
+    sessionStorage.setItem('wr_admission', JSON.stringify({ facilityKey: 'MODE2#global#1', dateKey: '', tokenExpiry: 9999999999 }));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+
+    // Amplify isn't configured in tests, so signOut itself may reject.
+    await service.logout().catch(() => undefined);
+
+    expect(sessionStorage.getItem('wr_admission')).toBeNull();
+  });
+
   it('should log out when the session has no tokens left', async () => {
     const logout = spyOn(service, 'logout').and.resolveTo();
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);

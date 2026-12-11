@@ -9,6 +9,7 @@ import { LoadingService } from './loading.service';
 import { Constants } from '../constants';
 import { ToastService, ToastTypes } from './toast.service';
 import { FeatureFlagService } from './feature-flag.service';
+import { WaitingRoomService } from './waiting-room.service';
 
 @Injectable({
   providedIn: 'root'
@@ -273,16 +274,18 @@ export class AuthService {
 
   //Use this to ensure signal gets cleared
   async logout() {
-    await signOut();
-    this.updateUser(null);
-    this.session.set(null);
-    this.jwtToken = null;
-    console.log('User logged out', this.user);
+    await this.signOutAndClear();
     this.router.navigate(['/']);
   }
 
   // Use this to ensure signal gets cleared after a migration confirmation
   async migrateLogout() {
+    await this.signOutAndClear();
+  }
+
+  private async signOutAndClear() {
+    // The admission belongs to this user; left behind, the next account skips the waiting room and the API refuses its booking.
+    this.injector.get(WaitingRoomService).clearAdmission();
     await signOut();
     this.updateUser(null);
     this.session.set(null);

@@ -580,8 +580,8 @@
 
       // Step 3 — Parse queue params from URL
       joinParams = getJoinParams();
-      if (!joinParams.collectionId || !joinParams.startDate) {
-        // Mode 2: no booking params — join the global site-access queue
+      if (!joinParams.collectionId || !joinParams.startDate || joinParams.collectionId === 'MODE2') {
+        // Mode 2: no booking params, or the app's MODE2 entry — join the global site-access queue
         isMode2 = true;
         joinParams = getMode2JoinParams();
       }

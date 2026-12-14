@@ -82,6 +82,7 @@
             class="form-check-input"
             type="checkbox"
             id="winterConditionsCheck"
+            [checked]="winterConditionsCheck"
             (change)="onWinterConditionsCheckChange($any($event).target.checked)"
             >
           <label class="form-check-label fs-6 m-0" for="winterConditionsCheck">

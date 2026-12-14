@@ -140,6 +140,9 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
   }
   
   private async checkWaiverRequired(): Promise<void> {
+    // Steps are rebuilt on navigation, so restore the tick saved on the cart item.
+    this.winterConditionsCheck = !!this.cartItem?.waiver?.waiverAccepted;
+
     if (!this.cartItem?.collectionId || !this.cartItem?.facilityId) {
       this.waiverRequired = false;
       return;

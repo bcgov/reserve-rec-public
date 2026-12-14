@@ -4,3 +4,14 @@
   border-color: #F2F2F2 !important;
   color: #999 !important;
 }
+
+// Light blue text for waiver link
+.waiver-link {
+  color: var(--rr-light-blue);
+  
+  &:hover {
+    color: var(--rr-primary-dark);
+  }
+}
+
+

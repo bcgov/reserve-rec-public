@@ -73,7 +73,7 @@ export class ReservationFlowComponent implements OnInit, OnDestroy {
 
   public titlesBackButtonMap = {
     'cart': 'cart',
-    'details': 'agreements',
+    'details': 'details',
     'occupant details': 'camping party',
     'equipment': 'equipment',
   };

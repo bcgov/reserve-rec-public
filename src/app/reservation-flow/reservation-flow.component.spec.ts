@@ -42,6 +42,7 @@ describe('ReservationFlowComponent', () => {
       canGoNext: jasmine.createSpy('canGoNext').and.returnValue(currentStep < 3),
       goNext: jasmine.createSpy('goNext').and.returnValue(true),
       getCurrentStep: jasmine.createSpy('getCurrentStep').and.returnValue({ isValid: true }),
+      getSteps: () => ['Details', 'Occupant details', 'Equipment', 'Payment'].map(title => ({ title })),
     };
     const cartService = {
       items: () => [item],
@@ -73,6 +74,10 @@ describe('ReservationFlowComponent', () => {
 
     return { component, item, stepperService, cartService, bookingService, redirect };
   };
+
+  it('labels the Back button with the previous step', () => {
+    expect(createFlow(1, false).component.getBackButtonLabel()).toBe('Back to details');
+  });
 
   it('finalizes and redirects after Equipment when payment is not required', async () => {
     const { component, bookingService, redirect } = createFlow(2, false);

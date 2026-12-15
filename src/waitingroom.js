@@ -273,10 +273,9 @@
     countdownInterval = setInterval(tick, 1000);
   }
 
-  // Mode 2 card: countdown block, or the position block once positions exist.
+  // Mode 2 card: countdown block. The position block stays hidden for launch (#1053).
   function showMode2Countdown(show) {
     document.getElementById('mode2-countdown-block').classList.toggle('d-none', !show);
-    document.getElementById('mode2-position-block').classList.toggle('d-none', show);
   }
 
   function startMode2Countdown(firstReleaseAt) {

@@ -119,7 +119,8 @@
               Opening now. Your place in line will appear shortly.
             </p>
           </div>
-          <div id="mode2-position-block">
+          <!-- Hidden for launch: positions only arrive after a batch release, so joins and reloads showed a dash (#1053). -->
+          <div id="mode2-position-block" class="d-none">
             <div class="wr-box" aria-live="polite" aria-atomic="true">
               <span class="wr-ahead-number" id="mode2-ahead-number">—</span>
               <span id="mode2-ahead-label">people ahead of you</span>

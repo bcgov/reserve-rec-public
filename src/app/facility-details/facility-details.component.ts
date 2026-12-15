@@ -304,7 +304,8 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
       activityId,
       productId,
       DateTime.now().toISODate(),
-      DateTime.now().plus({ days: 2 }).toISODate()
+      DateTime.now().plus({ days: 2 }).toISODate(),
+      true
     );
     this.loadingDates = false;
 

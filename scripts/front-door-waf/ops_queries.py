@@ -19,14 +19,14 @@ Usage:
 import argparse
 import sys
 
-from provision_waf import ENV_ACCOUNTS, REGION, TENANT_API_PREFIX, log_group_name
+from provision_waf import ENV_ACCOUNTS, REGION, log_group_name
 
 # `headers` is an array, which Insights cannot address by name; parse the
 # raw record for the header wanted instead. Case-insensitive on the name
 # because CloudFront preserves whatever the client sent.
 UA = r'parse @message /"name":"[Uu]ser-[Aa]gent","value":"(?<ua>[^"]*)"/'
 HOST = r'parse @message /"name":"[Hh]ost","value":"(?<host>[^"]*)"/'
-API = f'filter httpRequest.uri like "{TENANT_API_PREFIX}"'
+API = 'filter httpRequest.uri like "/api/"'   # every tenant's API
 
 QUERIES = {
     "top-booking-ips": (

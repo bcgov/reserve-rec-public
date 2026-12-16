@@ -25,17 +25,17 @@ stack attaches it via its `webAclArnSSMPath` config. See bcgov/reserve-rec-api#2
 
 | Pri | Rule | Default action |
 |---|---|---|
-| 0 | `capture-ja` — JA4 fingerprint capture on `/dayuse/api/` | Count (telemetry, never blocks) |
+| 0 | `capture-ja` — JA4 fingerprint capture on every tenant API (`/<tenant>/api/`) | Count (telemetry, never blocks) |
 | 10–49 | `dc-<provider>` — one per provider, band sized for growth | Count → Block |
 | 50 | `edge-reputation` | Count → Block |
 | 51 | `edge-autoblock` (watchlist) | Count → Block |
 | 52 | `AnonymousIpList` (AWS managed) | Count → Block |
 | 55 | `require-auth-availability` — availability reads without a bearer token | Count → Block |
-| 56 | `edge-ja4` — listed JA4 fingerprints on `/dayuse/api/` (omitted when the list is empty) | Count → Block |
+| 56 | `edge-ja4` — listed JA4 fingerprints on the tenant APIs (omitted when the list is empty) | Count → Block |
 | 57 | `edge-worker-header` — listed header values | Count → Block |
-| 58 | `edge-ua-availability` — listed user agents on `/dayuse/api/` reads | Count → Block |
+| 58 | `edge-ua-availability` — listed user agents on availability reads | Count → Block |
 | 59 | `edge-retired-paths` — listed path prefixes | Count → Block |
-| 60 | `rate-dayuse-api` — per-IP rate limit | Count → Block (tune threshold first) |
+| 60 | `rate-dayuse-api` — per-IP rate limit across the tenant APIs | Count → Block (tune threshold first) |
 
 Providers, the `edge-ja4` fingerprints and the `edge-*` lists
 (`/reserveRecPublic/<env>/frontDoorWaf/edgeMatch`) are read from SSM at run time;

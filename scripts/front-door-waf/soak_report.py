@@ -23,7 +23,7 @@ import boto3
 
 ENV_ACCOUNTS = {"dev": "623829546818", "test": "623829546818", "prod": "628373393242"}
 REGION = "us-east-1"
-API_PREFIX = "/dayuse/api/"
+API_PREFIX = "/api/"   # every tenant: /dayuse/api/, /backcountry/api/, ...
 INSIGHTS_LIMIT = 10000
 # The rate rule's window. WAF evaluates rate-based rules over a trailing window;
 # the threshold has to be read against the same bucket size or it means nothing.
@@ -155,7 +155,7 @@ def analyse(records):
             a["managed"][f"{tag}/{sub}"] += 1
             a["managed_ips"][f"{tag}/{sub}"].add(ip)
 
-        if uri.startswith(API_PREFIX):
+        if API_PREFIX in uri:
             a["api_uris"][uri.split("?", 1)[0]] += 1
             a["ip_uri_mix"][ip].add(uri.split("?", 1)[0])
             if ts:

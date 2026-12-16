@@ -48,7 +48,7 @@ from collections import defaultdict
 ENV_ACCOUNTS = {"dev": "623829546818", "test": "623829546818", "prod": "628373393242"}
 REGION = "us-east-1"            # CLOUDFRONT scope is always us-east-1
 POLICY_REGION = "ca-central-1"  # where SSM and DynamoDB live
-TENANT_API_PREFIX = "/dayuse/api/"
+TENANT_API = "/api/"   # every tenant: /dayuse/api/, /backcountry/api/, ...
 
 POLICY_SSM_PATH = "/reserveRecPublic/{env}/frontDoorWaf/autoblock"
 
@@ -168,7 +168,7 @@ def build_query(thresholds):
       by client_ip
 | filter avail_reads >= %d
 | sort avail_reads desc
-| limit %d''' % (TENANT_API_PREFIX, TENANT_API_PREFIX, TENANT_API_PREFIX,
+| limit %d''' % (TENANT_API, TENANT_API, TENANT_API,
                  thresholds["minAvailReads"], thresholds.get("topN", 200))
 
 

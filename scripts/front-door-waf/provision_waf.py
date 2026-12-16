@@ -14,9 +14,9 @@ PRs. IP *contents* are runtime state managed by datacenter_feed.py (this
 creates the IPSets empty; the feed populates them).
 
 Ruleset is a faithful port of DUP's dup-edge-ja (acct 903440248568), adapted
-for the front door: the JA4 capture rule is scoped to the /dayuse tenant's API
-prefix rather than /api. Geo restriction is NOT here — it lives on the
-distribution (front-door-stack.js). The DUP `allow-staff-checkin` rule is
+for the front door: the API-scoped rules match every tenant's API
+(/dayuse/api/, /backcountry/api/, ...) rather than /api. Geo restriction is NOT
+here — it lives on the distribution (front-door-stack.js). The DUP `allow-staff-checkin` rule is
 dropped: it is DUP-pass-specific (PUT /api/pass…) with no reserve-rec analogue.
 
 USAGE:
@@ -44,7 +44,9 @@ ENV_ACCOUNTS = {
     "prod": "628373393242",
 }
 REGION = "us-east-1"          # CLOUDFRONT scope is always us-east-1
-TENANT_API_PREFIX = "/dayuse/api/"   # day-use tenant; JA4 capture is scoped here
+# Every tenant's API (/dayuse/api/, /backcountry/api/, ...). Each one reaches the
+# same backend, so a rule scoped to one tenant is bypassed through another.
+TENANT_API_REGEX = "^/[^/]+/api/"
 
 # ── datacenter providers → the IPSets datacenter_feed.py populates ───────────
 # Each provider gets its own dc-<name>-v4/v6 IPSet + dc-<name> rule so they can
@@ -130,20 +132,28 @@ BLOCK_GROUPS = ("dc", "reputation", "autoblock", "anon", "auth", "ja4", "edge", 
 CARRY_FORWARD = ("Description", "CustomResponseBodies", "CaptchaConfig",
                  "ChallengeConfig", "TokenDomains", "AssociationConfig")
 
-# SearchString is a blob: botocore base64-encodes it in transit, so it takes raw
-# bytes. Pre-encoding here double-encodes and the rule silently matches nothing.
-_API_PREFIX = TENANT_API_PREFIX.encode()
 # Availability reads that need a signed-in caller. Matched after URL_DECODE +
 # LOWERCASE, so these must be lowercase.
-_AUTH_PATHS = (b"/dayuse/api/inventorypools/", b"/dayuse/api/product-dates/")
-_AVAILABILITY_PATHS = _AUTH_PATHS + (b"/dayuse/api/products/",)
+_AUTH_PATHS = TENANT_API_REGEX + "(inventorypools|product-dates)/"
+_AVAILABILITY_PATHS = TENANT_API_REGEX + "(inventorypools|product-dates|products)/"
+_NONE = [{"Priority": 0, "Type": "NONE"}]
 _LOWER = [{"Priority": 0, "Type": "LOWERCASE"}]
 _DECODE_LOWER = [{"Priority": 0, "Type": "URL_DECODE"}, {"Priority": 1, "Type": "LOWERCASE"}]
 _UA = {"SingleHeader": {"Name": "user-agent"}}
 
 
+def _path_regex(pattern, transforms=_NONE):
+    return {"RegexMatchStatement": {"RegexString": pattern, "FieldToMatch": {"UriPath": {}},
+                                    "TextTransformations": transforms}}
+
+
+_TENANT_API = _path_regex(TENANT_API_REGEX)
+
+
 def _any_match(values, field, constraint, transforms):
     """ByteMatch of field against each value, OR'd."""
+    # SearchString is a blob: botocore base64-encodes it in transit, so it takes
+    # raw bytes. Pre-encoding here double-encodes and the rule matches nothing.
     matches = [{"ByteMatchStatement": {
         "SearchString": v if isinstance(v, bytes) else v.encode(),
         "FieldToMatch": field,
@@ -202,12 +212,7 @@ def build_rules(ipset_arns, block, provider_names, dc_blocked=frozenset(), ja4=(
                 "FieldToMatch": {"JA4Fingerprint": {"FallbackBehavior": "MATCH"}},
                 "TextTransformations": [{"Priority": 0, "Type": "NONE"}],
             }},
-            {"ByteMatchStatement": {
-                "SearchString": _API_PREFIX,
-                "FieldToMatch": {"UriPath": {}},
-                "TextTransformations": [{"Priority": 0, "Type": "NONE"}],
-                "PositionalConstraint": "STARTS_WITH",
-            }},
+            _TENANT_API,
         ]}},
         "VisibilityConfig": vis("captureJa"),
     })
@@ -272,7 +277,7 @@ def build_rules(ipset_arns, block, provider_names, dc_blocked=frozenset(), ja4=(
         "Priority": PRI_AUTH,
         "Action": action("auth"),
         "Statement": {"AndStatement": {"Statements": [
-            _any_match(_AUTH_PATHS, {"UriPath": {}}, "STARTS_WITH", _DECODE_LOWER),
+            _path_regex(_AUTH_PATHS, _DECODE_LOWER),
             {"NotStatement": {"Statement": {"ByteMatchStatement": {
                 "SearchString": b"Bearer ",
                 "FieldToMatch": {"SingleHeader": {"Name": "authorization"}},
@@ -296,12 +301,7 @@ def build_rules(ipset_arns, block, provider_names, dc_blocked=frozenset(), ja4=(
             "Action": action("ja4"),
             "Statement": {"AndStatement": {"Statements": [
                 matches[0] if len(matches) == 1 else {"OrStatement": {"Statements": matches}},
-                {"ByteMatchStatement": {
-                    "SearchString": _API_PREFIX,
-                    "FieldToMatch": {"UriPath": {}},
-                    "TextTransformations": [{"Priority": 0, "Type": "NONE"}],
-                    "PositionalConstraint": "STARTS_WITH",
-                }},
+                _TENANT_API,
             ]}},
             "VisibilityConfig": vis("edgeJa4"),
         })
@@ -317,7 +317,7 @@ def build_rules(ipset_arns, block, provider_names, dc_blocked=frozenset(), ja4=(
     if em.get("uaBlock"):
         edge_rules.append(("edge-ua-availability", PRI_EDGE_UA, "edgeUaAvailability", [
             _any_match(em["uaBlock"], _UA, "CONTAINS", _LOWER),
-            _any_match(_AVAILABILITY_PATHS, {"UriPath": {}}, "STARTS_WITH", _DECODE_LOWER)]))
+            _path_regex(_AVAILABILITY_PATHS, _DECODE_LOWER)]))
     if em.get("retiredPaths"):
         edge_rules.append(("edge-retired-paths", PRI_EDGE_RETIRED, "edgeRetiredPaths", [
             _any_match(em["retiredPaths"], {"UriPath": {}}, "STARTS_WITH", _LOWER)]))
@@ -330,9 +330,9 @@ def build_rules(ipset_arns, block, provider_names, dc_blocked=frozenset(), ja4=(
             "VisibilityConfig": vis(metric),
         })
 
-    # Per-IP rate limit on the tenant API. DUP had none; start in
-    # Count and tune the threshold before promoting. Uses forwarded viewer IP so
-    # it sees the real client, not the CloudFront edge.
+    # Per-IP rate limit across the tenant APIs. DUP had none; start in Count and
+    # tune the threshold before promoting. CLOUDFRONT scope sees the real client.
+    # The name predates backcountry; renaming would reset its metric history.
     rules.append({
         "Name": "rate-dayuse-api",
         "Priority": PRI_RATE,
@@ -340,12 +340,7 @@ def build_rules(ipset_arns, block, provider_names, dc_blocked=frozenset(), ja4=(
         "Statement": {"RateBasedStatement": {
             "Limit": 2000,                 # requests / 5-min window / IP — tune before Block
             "AggregateKeyType": "IP",
-            "ScopeDownStatement": {"ByteMatchStatement": {
-                "SearchString": _API_PREFIX,
-                "FieldToMatch": {"UriPath": {}},
-                "TextTransformations": [{"Priority": 0, "Type": "NONE"}],
-                "PositionalConstraint": "STARTS_WITH",
-            }},
+            "ScopeDownStatement": _TENANT_API,
         }},
         "VisibilityConfig": vis("rateDayuseApi"),
     })

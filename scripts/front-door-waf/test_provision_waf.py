@@ -1,5 +1,6 @@
 """Tests for provision_waf rule building. Run: python3 -m unittest test_provision_waf"""
 import json
+import re
 import unittest
 
 import provision_waf as pw
@@ -29,6 +30,11 @@ UA = {"SingleHeader": {"Name": "user-agent"}}
 PATH = {"UriPath": {}}
 
 
+def rx(pattern, transforms):
+    return {"RegexMatchStatement": {"RegexString": pattern, "FieldToMatch": PATH,
+                                    "TextTransformations": transforms}}
+
+
 class EdgeMatchRules(unittest.TestCase):
     def test_empty_lists_add_no_rules(self):
         for em in (None, EMPTY, edge(uaExempt=["monitor"])):
@@ -52,10 +58,7 @@ class EdgeMatchRules(unittest.TestCase):
         self.assertEqual(rule["Statement"], {"AndStatement": {"Statements": [
             {"OrStatement": {"Statements": [bm(b"agent-a", UA, "CONTAINS", LOWER),
                                             bm(b"agent-b", UA, "CONTAINS", LOWER)]}},
-            {"OrStatement": {"Statements": [
-                bm(b"/dayuse/api/inventorypools/", PATH, "STARTS_WITH", DECODE_LOWER),
-                bm(b"/dayuse/api/product-dates/", PATH, "STARTS_WITH", DECODE_LOWER),
-                bm(b"/dayuse/api/products/", PATH, "STARTS_WITH", DECODE_LOWER)]}},
+            rx(pw._AVAILABILITY_PATHS, DECODE_LOWER),
             {"NotStatement": {"Statement": bm(b"monitor", UA, "CONTAINS", LOWER)}},
         ]}})
 
@@ -85,9 +88,22 @@ class EdgeMatchRules(unittest.TestCase):
     def test_require_auth_statement(self):
         rule = by_name(pw.build_rules(IPSETS, set(), []))["require-auth-availability"]
         self.assertEqual(rule["Statement"]["AndStatement"]["Statements"][0],
-                         {"OrStatement": {"Statements": [
-                             bm(b"/dayuse/api/inventorypools/", PATH, "STARTS_WITH", DECODE_LOWER),
-                             bm(b"/dayuse/api/product-dates/", PATH, "STARTS_WITH", DECODE_LOWER)]}})
+                         rx(pw._AUTH_PATHS, DECODE_LOWER))
+
+    def test_api_rules_cover_every_tenant(self):
+        rules = by_name(pw.build_rules(IPSETS, set(), [], ja4=["fp"]))
+        api = rx(pw.TENANT_API_REGEX, [{"Priority": 0, "Type": "NONE"}])
+        self.assertIn(api, rules["capture-ja"]["Statement"]["AndStatement"]["Statements"])
+        self.assertIn(api, rules["edge-ja4"]["Statement"]["AndStatement"]["Statements"])
+        self.assertEqual(rules["rate-dayuse-api"]["Statement"]["RateBasedStatement"]
+                         ["ScopeDownStatement"], api)
+        for tenant in ("dayuse", "backcountry"):
+            self.assertRegex(f"/{tenant}/api/config", pw.TENANT_API_REGEX)
+            self.assertRegex(f"/{tenant}/api/product-dates/x", pw._AUTH_PATHS)
+            self.assertRegex(f"/{tenant}/api/products/x", pw._AVAILABILITY_PATHS)
+        for path in ("/dayuse/", "/backcountry/search", "/api/config"):
+            self.assertIsNone(re.search(pw.TENANT_API_REGEX, path), path)
+        self.assertIsNone(re.search(pw._AUTH_PATHS, "/dayuse/api/products/x"))
 
 
 class FakeSSM:

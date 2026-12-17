@@ -559,6 +559,20 @@
     window.location.href = getReturnUrl();
   }
 
+  // The SPA counts recent claims to break a guard -> waiting room -> claim loop.
+  function recordClaim() {
+    var now = Date.now();
+    var claims;
+    try {
+      claims = JSON.parse(sessionStorage.getItem('wr_claims'));
+    } catch (e) {
+      claims = null;
+    }
+    claims = (Array.isArray(claims) ? claims : []).filter(function (t) { return now - t < 60000; });
+    claims.push(now);
+    sessionStorage.setItem('wr_claims', JSON.stringify(claims));
+  }
+
   async function handleAdmission() {
     showState('admitted');
     try {
@@ -571,6 +585,7 @@
           tokenExpiry:  result.tokenExpiry,
           admittedAt:   result.admittedAt,
         }));
+        recordClaim();
       }
       // Redirect to the Angular SPA booking flow (or home for Mode 2); the link is the
       // manual fallback, shown only once the claim is stored so it can't skip it.

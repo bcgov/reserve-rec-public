@@ -1,6 +1,7 @@
 import { Injectable, signal, computed, effect, inject } from '@angular/core';
 import { AuthService } from './auth.service';
 import { BookingService, HoldLimits } from './booking.service';
+import { WaitingRoomService } from './waiting-room.service';
 import { BookingUtils } from '../utils/booking-utils';
 import { DateTime } from 'luxon';
 
@@ -90,6 +91,7 @@ export class CartService {
 
   private authService = inject(AuthService);
   private bookingService = inject(BookingService);
+  private waitingRoomService = inject(WaitingRoomService);
   private cartItems = signal<CartItem[]>([]);
   public cartTimerIsActive = signal(true);
 
@@ -202,20 +204,18 @@ export class CartService {
       }
       if (!stored) return [];
       const items: CartItem[] = JSON.parse(stored);
-      // Clear stale waitingRoomActive flags on load unless there is a matching
-      // active admission in sessionStorage. This prevents the WaitingRoomGuard
-      // from misfiring on items left over from a previous session.
-      const admission = this.getStoredAdmission();
+      // Drop waitingRoomActive flags with no matching live admission so the guard
+      // does not misfire on items left from an earlier session.
+      const admission = this.waitingRoomService.getAdmission();
       return items.map(item => {
         const normalizedItem = this.normalizeCartItem(item);
         if (!normalizedItem.waitingRoomActive) return normalizedItem;
         const facilityKey = `${normalizedItem.collectionId}#${normalizedItem.activityType}#${normalizedItem.activityId}`;
-        const now = Math.floor(Date.now() / 1000);
         if (
           admission &&
           admission.facilityKey === facilityKey &&
           admission.dateKey === normalizedItem.startDate &&
-          admission.tokenExpiry > now
+          !this.waitingRoomService.isExpired(admission)
         ) {
           return normalizedItem; // valid admission — keep the flag
         }
@@ -224,15 +224,6 @@ export class CartService {
     } catch (error) {
       console.log(error);
       return [];
-    }
-  }
-
-  private getStoredAdmission(): { facilityKey: string; dateKey: string; tokenExpiry: number } | null {
-    try {
-      const stored = sessionStorage.getItem('wr_admission');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
     }
   }
 

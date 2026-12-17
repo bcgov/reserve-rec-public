@@ -602,8 +602,6 @@
 
   // ── Init ──────────────────────────────────────────────────────────────────
   async function init() {
-    showState('loading');
-
     try {
       // Step 1 — Fetch config (no auth required)
       config = await fetchConfig();
@@ -616,6 +614,7 @@
         redirectToLogin();
         return;
       }
+      showState('loading');
 
       // Step 3 — Parse queue params from URL
       joinParams = getJoinParams();

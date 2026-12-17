@@ -19,7 +19,8 @@ export class Constants {
     INVENTORY_POOL_RESULT: 'inventoryPoolResult',
     USER_UPDATE: 'userUpdate',
     MIGRATE_UPDATE: 'migrateUpdate',
-    SIGN_IN: 'signIn'
+    SIGN_IN: 'signIn',
+    WAITING_ROOM_REDIRECT: 'waitingRoomRedirect'
   };
 
   public static readonly bcscLoginIncompleteMessage =

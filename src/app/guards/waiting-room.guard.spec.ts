@@ -4,6 +4,7 @@ import { Router, RouterStateSnapshot, ActivatedRouteSnapshot } from '@angular/ro
 import { WaitingRoomGuard } from './waiting-room.guard';
 import { AuthService } from '../services/auth.service';
 import { CartService } from '../services/cart.service';
+import { LoadingService } from '../services/loading.service';
 import { WaitingRoomService } from '../services/waiting-room.service';
 
 describe('WaitingRoomGuard', () => {
@@ -12,6 +13,7 @@ describe('WaitingRoomGuard', () => {
   let routerSpy: jasmine.SpyObj<Router>;
   let waitingRoomServiceSpy: jasmine.SpyObj<WaitingRoomService>;
   let cartServiceSpy: { items: jasmine.Spy };
+  let loadingServiceSpy: jasmine.SpyObj<LoadingService>;
   let redirectSpy: jasmine.Spy;
 
   const route = {} as ActivatedRouteSnapshot;
@@ -24,6 +26,7 @@ describe('WaitingRoomGuard', () => {
       ['hasValidAdmission', 'buildWaitingRoomUrl'],
       { mode2Active: () => true });
     cartServiceSpy = { items: jasmine.createSpy('items').and.returnValue([]) };
+    loadingServiceSpy = jasmine.createSpyObj('LoadingService', ['addToFetchList', 'removeFromFetchList']);
 
     // Mode 2 gate is checked first in the guard, so drive tests through it —
     // it exercises the same isAuthenticatedOrRedirected() branch as Mode 1 without needing
@@ -40,6 +43,7 @@ describe('WaitingRoomGuard', () => {
         { provide: AuthService, useValue: authServiceSpy },
         { provide: Router, useValue: routerSpy },
         { provide: CartService, useValue: cartServiceSpy },
+        { provide: LoadingService, useValue: loadingServiceSpy },
         { provide: WaitingRoomService, useValue: waitingRoomServiceSpy },
       ],
     });
@@ -63,6 +67,7 @@ describe('WaitingRoomGuard', () => {
     expect(sessionStorage.getItem('returnUrl')).toBe('/checkout');
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { reason: 'waiting-room' }, state: { keepReturnUrl: true } });
     expect(redirectSpy).not.toHaveBeenCalled();
+    expect(loadingServiceSpy.addToFetchList).not.toHaveBeenCalled();
   });
 
   it('authenticated: falls through to the waiting-room redirect', () => {
@@ -74,5 +79,23 @@ describe('WaitingRoomGuard', () => {
     expect(routerSpy.navigate).not.toHaveBeenCalled();
     expect(waitingRoomServiceSpy.buildWaitingRoomUrl).toHaveBeenCalled();
     expect(redirectSpy).toHaveBeenCalledWith('/waitingroom.html?collectionId=MODE2');
+  });
+
+  // #728: without it the signed-in login page shows while the waiting room loads.
+  it('keeps the loading overlay up through the waiting-room redirect', () => {
+    authServiceSpy.getCurrentUser.and.returnValue({ username: 'test-user' });
+
+    guard.canActivate(route, state);
+
+    expect(loadingServiceSpy.addToFetchList).toHaveBeenCalledWith('waitingRoomRedirect');
+  });
+
+  it('clears the overlay when the page comes back from the back-forward cache', () => {
+    authServiceSpy.getCurrentUser.and.returnValue({ username: 'test-user' });
+    guard.canActivate(route, state);
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+
+    expect(loadingServiceSpy.removeFromFetchList).toHaveBeenCalledWith('waitingRoomRedirect');
   });
 });

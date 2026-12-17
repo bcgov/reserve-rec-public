@@ -12,21 +12,20 @@
   let queueId = null;
   let ws = null;
   let countdownInterval = null;
-  let tokenCheckInterval = null;
+  let statusCheckInterval = null;
   let refreshPromise = null;   // single in-flight token refresh
   let reconnectTimeout = null;
   let reconnectAttempts = 0;
   let wsToken = null;          // JWT cached for WebSocket reconnects
   let isAdmitted = false;
-  let isQueueClosed = false;   // suppresses reconnect after server pushes 'queueClosed'
-  let waitEnded = false;       // sign-in expired: no reconnects, no leave warning
+  let waitEnded = false;       // queue closed or sign-in expired: no reconnects, no leave warning
   let joinParams = null;
   let isMode2 = false;         // true when handling full-site Mode 2 queue
 
   const MAX_RECONNECT_DELAY_MS = 30000;
   const MAX_JOIN_RETRY_DELAY_MS = 30000;
   const TOKEN_REFRESH_MARGIN_MS = 2 * 60 * 1000;
-  const TOKEN_CHECK_INTERVAL_MS = 60 * 1000;
+  const STATUS_CHECK_INTERVAL_MS = 60 * 1000;
 
   // ── UI helpers ────────────────────────────────────────────────────────────
   const STATES = ['loading', 'preopen', 'randomizing', 'releasing', 'admitted', 'mode2', 'notice', 'error'];
@@ -62,7 +61,7 @@
   function stopWaiting() {
     waitEnded = true;
     clearInterval(countdownInterval);
-    clearInterval(tokenCheckInterval);
+    clearInterval(statusCheckInterval);
     clearTimeout(reconnectTimeout);
     if (ws) { ws.close(); ws = null; }
   }
@@ -168,14 +167,22 @@
     return refreshPromise;
   }
 
-  function startTokenCheck() {
-    tokenCheckInterval = setInterval(function () {
+  // The socket misses an admission made before it connected, and any push while it is
+  // down, so the entry is read again on each connect and every minute (rejoining is idempotent).
+  async function checkStatus() {
+    if (isAdmitted || waitEnded) return;
+    try {
+      var result = await joinQueue(await ensureFreshToken(), joinParams);
       if (isAdmitted || waitEnded) return;
-      ensureFreshToken().catch(function (e) {
-        if (e.sessionExpired) showSessionExpired();
-        else console.warn('[WaitingRoom] Token refresh failed, will retry', e.message);
-      });
-    }, TOKEN_CHECK_INTERVAL_MS);
+      if (result && !result.retry && !result.idTokenInvalid) finishIfDone(result);
+    } catch (e) {
+      if (e.sessionExpired) showSessionExpired();
+      else console.warn('[WaitingRoom] Status check failed, will retry', e.message);
+    }
+  }
+
+  function startStatusCheck() {
+    statusCheckInterval = setInterval(checkStatus, STATUS_CHECK_INTERVAL_MS);
   }
 
   // ── Config ────────────────────────────────────────────────────────────────
@@ -322,8 +329,9 @@
     // Transient failure (e.g. the account check is unavailable): caller retries.
     if (resp.status === 503) return { retry: true };
 
-    // Queue is closed — no waiting room needed, proceed directly to booking
-    if (resp.status === 410) {
+    // Queue is closed — no waiting room needed, proceed directly to booking.
+    // Turning Mode 2 off removes its queue, so a Mode 2 join then gets a 404.
+    if (resp.status === 410 || (resp.status === 404 && isMode2)) {
       return { queueClosed: true };
     }
 
@@ -402,11 +410,11 @@
         showSessionExpired();
       } else {
         console.warn('[WaitingRoom] Token refresh failed before connect', e.message);
-        if (!isAdmitted && !isQueueClosed && !waitEnded) scheduleReconnect();
+        if (!isAdmitted && !waitEnded) scheduleReconnect();
       }
       return;
     }
-    if (isAdmitted || isQueueClosed || waitEnded) return;
+    if (isAdmitted || waitEnded) return;
 
     var url = config.WS_URL
       + '?token=' + encodeURIComponent(wsToken)
@@ -418,6 +426,7 @@
     ws.onopen = function () {
       console.debug('[WaitingRoom] WebSocket connected');
       reconnectAttempts = 0;
+      checkStatus();
     };
 
     ws.onmessage = function (event) {
@@ -431,7 +440,7 @@
 
     ws.onclose = function (event) {
       console.debug('[WaitingRoom] WebSocket closed', event.code);
-      if (!isAdmitted && !isQueueClosed && !waitEnded) scheduleReconnect();
+      if (!isAdmitted && !waitEnded) scheduleReconnect();
     };
 
     ws.onerror = function () {
@@ -476,18 +485,11 @@
         break;
 
       case 'admitted':
-        isAdmitted = true;
-        clearInterval(tokenCheckInterval);
-        if (ws) { ws.close(); ws = null; }
-        handleAdmission();
+        admit();
         break;
 
       case 'queueClosed':
-        // Admin force-closed the queue: stop reconnecting and go on to booking.
-        isQueueClosed = true;
-        if (ws) { ws.close(); ws = null; }
-        if (!isMode2) sessionStorage.setItem('wr_bypass_guard', '1');
-        window.location.href = getReturnUrl();
+        proceedToBooking();
         break;
 
       default:
@@ -520,6 +522,43 @@
   }
 
   // ── Admission flow ────────────────────────────────────────────────────────
+  // Ends the wait when a join result says the queue no longer holds the visitor.
+  function finishIfDone(result) {
+    if (result.queueClosed) proceedToBooking();
+    else if (result.status === 'admitted') admit();
+    else if (result.queueStatus === 'closed') proceedToBooking();
+    else return false;
+    return true;
+  }
+
+  // The socket push, a status check and a reload can all report the admission; claim once.
+  function admit() {
+    if (isAdmitted) return;
+    isAdmitted = true;
+    clearInterval(statusCheckInterval);
+    if (ws) { ws.close(); ws = null; }
+    handleAdmission();
+  }
+
+  // The queue is closed or gone: go on to booking without it.
+  function proceedToBooking() {
+    stopWaiting();
+    if (isMode2) {
+      // The site gate opens minutes after Mode 2 ends, so a redirect could bounce straight back here.
+      showNotice('The waiting room has closed', 'You can continue to the site now.',
+        { text: 'Continue', href: getReturnUrl() });
+      return;
+    }
+    sessionStorage.setItem('wr_bypass_guard', '1');
+    // Clear waitingRoomActive from cart items so the guard doesn't fire again
+    try {
+      var cartItems = JSON.parse(localStorage.getItem('bcparks-cart') || '[]');
+      var updated = cartItems.map(function (item) { return Object.assign({}, item, { waitingRoomActive: false }); });
+      localStorage.setItem('bcparks-cart', JSON.stringify(updated));
+    } catch (e) { /* ignore */ }
+    window.location.href = getReturnUrl();
+  }
+
   async function handleAdmission() {
     showState('admitted');
     try {
@@ -556,6 +595,7 @@
   function redirectToLogin() {
     // The SPA guard normally routes here already; this is the fallback for
     // direct hits on the standalone waiting room page without a valid token.
+    stopWaiting();
     saveReturnUrl();
     window.location.href = APP_BASE + 'login?reason=waiting-room';
   }
@@ -598,28 +638,9 @@
       var joinResult = await joinWithRetry(joinParams);
       if (!joinResult) return;   // redirected to login
 
-      // Queue already closed — no waiting room needed
-      if (joinResult.queueClosed) {
-        if (!isMode2) sessionStorage.setItem('wr_bypass_guard', '1');
-        // Clear waitingRoomActive from cart items so the guard doesn't fire again
-        try {
-          var cartItems = JSON.parse(localStorage.getItem('bcparks-cart') || '[]');
-          var updated = cartItems.map(function(item) { return Object.assign({}, item, { waitingRoomActive: false }); });
-          localStorage.setItem('bcparks-cart', JSON.stringify(updated));
-        } catch (e) { /* ignore */ }
-        window.location.href = getReturnUrl();
-        return;
-      }
-
+      // Closed queue, or admitted before a reload: no queue UI or WebSocket needed.
       queueId = joinResult.queueId;
-
-      // If already admitted (e.g., page reload after admission but before claim),
-      // go straight to claim — no need to show queue UI or open WebSocket.
-      if (joinResult.status === 'admitted') {
-        isAdmitted = true; // suppress beforeunload dialog during redirect
-        await handleAdmission();
-        return;
-      }
+      if (finishIfDone(joinResult)) return;
 
       // Step 5 — Show initial UI state based on queue status
       var status = joinResult.queueStatus;
@@ -643,17 +664,12 @@
       } else if (status === 'releasing') {
         showState('releasing');
 
-      } else if (status === 'closed') {
-        // Queue is done — proceed to booking directly
-        sessionStorage.setItem('wr_bypass_guard', '1');
-        window.location.href = getReturnUrl();
-        return;
       } else {
         showState('preopen'); // fallback
       }
 
-      // Step 6 — Open WebSocket for push updates
-      startTokenCheck();
+      // Step 6 — Open WebSocket for push updates, with status checks behind it
+      startStatusCheck();
       connectWebSocket();
 
     } catch (e) {

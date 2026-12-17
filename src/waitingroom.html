@@ -23,7 +23,8 @@
   <main class="container wr-main">
 
     <!-- Loading -->
-    <div id="state-loading">
+    <!-- Hidden until the visitor is known to be signed in, so a signed-out visitor goes to login without seeing it -->
+    <div id="state-loading" class="d-none">
       <div class="wr-panel mx-auto text-center">
         <div class="wr-dots" role="status" aria-label="Joining the queue">
           <span></span><span></span><span></span>

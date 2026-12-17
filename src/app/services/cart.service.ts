@@ -83,9 +83,8 @@ export function holdReleaseNotes(item: CartItem | undefined): string[] {
   providedIn: 'root'
 })
 export class CartService {
-  // The cart is keyed by Cognito sub in localStorage so two accounts sharing
-  // a browser session never see each other's items. Anonymous users get a
-  // synthetic 'anon' slot. (Ref bcgov/reserve-rec-public#503.)
+  // Keyed by Cognito sub so two accounts sharing a browser never see each other's items.
+  // Signed out, the key is 'anon', which stays empty since adding to the cart needs a login.
   private static readonly STORAGE_KEY_PREFIX = 'bcparks-cart::';
   private static readonly LEGACY_STORAGE_KEY = 'bcparks-cart';
 
@@ -95,10 +94,8 @@ export class CartService {
   private cartItems = signal<CartItem[]>([]);
   public cartTimerIsActive = signal(true);
 
-  // `undefined` sentinel so the first effect run is not mistaken for "no
-  // change" when the auth user signal starts at null. After the first run
-  // this holds the actual sub (or null for anon) and subsequent same-user
-  // ticks short-circuit normally.
+  // `undefined` until the first effect run, so a user signal that starts at null still
+  // counts as a change and loads the cart.
   private currentSub: string | null | undefined = undefined;
 
   // Public readonly signals
@@ -106,9 +103,7 @@ export class CartService {
   readonly itemCount = computed(() => this.cartItems().length);
 
   constructor() {
-    // Initial load + react to user changes (sign-in, sign-out, refresh).
-    // The effect runs once with whatever the user signal currently holds,
-    // then again whenever it changes.
+    // Loads the cart once, then again on every sign-in, sign-out or refresh.
     effect(() => {
       const sub = this.authService.user()?.sub ?? null;
       if (sub === this.currentSub) {
@@ -129,10 +124,8 @@ export class CartService {
     return this.cartTimerIsActive();
   }
 
-  // The cart is single-item: a new add replaces whatever was there. The reservation
-  // flow only ever consumes cartItems[0], and there's no UI to pick from a list of
-  // pending bookings. Callers that want to warn the user before clobbering an existing
-  // item should call confirmReplaceIfNeeded() first.
+  // Single-item cart: an add replaces the current item, as the flow only reads cartItems[0].
+  // Call confirmReplaceIfNeeded() first to warn before replacing.
   addToCart(item: CartItem): void {
     const itemWithId = { ...this.normalizeCartItem(item), id: this.generateId() };
     const newItems = [itemWithId];
@@ -140,14 +133,8 @@ export class CartService {
     this.saveCartToStorage(newItems);
   }
 
-  // Bookings are created on the API the moment an item enters the cart, so an
-  // item replaced in the cart must release its hold too. Dropping it locally
-  // only leaves an in-progress booking behind, and the API then refuses to book
-  // the same pass/date again ("You already have an in progress booking for this
-  // pass on ..."). Callers must release BEFORE creating the replacement
-  // booking, otherwise the stale hold blocks the new one. removeFromCart does
-  // not release; every cart path that drops a held item calls this as well.
-  // (Ref bcgov/reserve-rec-public#650.)
+  // A cart item holds an API booking, and a stale hold makes the API refuse the same pass and date.
+  // Release before creating the replacement booking; removeFromCart does not release.
   async releaseCartItem(item: CartItem | undefined): Promise<void> {
     if (!item?.bookingId) return;
     try {
@@ -190,11 +177,8 @@ export class CartService {
     try {
       let stored = localStorage.getItem(this.storageKey());
       if (!stored) {
-        // One-time migration: if a legacy unscoped cart exists and this is
-        // the first sub-scoped load, adopt it for the current user. Then
-        // remove the legacy key so future users on this browser don't
-        // inherit it. Without this, the user's existing cart silently
-        // disappears on first deploy.
+        // Adopt a legacy unscoped cart once, then remove it so later users of this browser
+        // don't inherit it.
         const legacy = localStorage.getItem(CartService.LEGACY_STORAGE_KEY);
         if (legacy) {
           localStorage.removeItem(CartService.LEGACY_STORAGE_KEY);

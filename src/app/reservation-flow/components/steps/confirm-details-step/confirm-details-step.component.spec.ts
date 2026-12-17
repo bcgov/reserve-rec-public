@@ -1,3 +1,4 @@
+import { SimpleChange } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 
 import { ConfirmDetailsStepComponent } from './confirm-details-step.component';
@@ -51,5 +52,60 @@ describe('ConfirmDetailsStepComponent', () => {
     const { component } = await setup(item);
 
     expect(component.winterConditionsCheck).toBeFalse();
+  });
+
+  describe('loading the waiver check', () => {
+    const build = (facilityResult: any) => {
+      const stepper = jasmine.createSpyObj<StepperService>('StepperService', ['markStepValid']);
+      const facilities = jasmine.createSpyObj<FacilityService>('FacilityService', ['getFacility']);
+      let resolve!: (v: any) => void;
+      facilities.getFacility.and.returnValue(new Promise(r => (resolve = r)));
+      const component = new ConfirmDetailsStepComponent(stepper, { config: {} } as ConfigService, facilities);
+      component.form = new FormGroup({ acknowledgeDetails: new FormControl(false) });
+      return { component, facilities, finish: async () => { resolve(facilityResult); await facilities.getFacility.calls.mostRecent().returnValue; } };
+    };
+
+    // Angular runs ngOnChanges (first change) before ngOnInit when the step is created.
+    const create = (component: ConfirmDetailsStepComponent, item: any) => {
+      component.cartItem = item;
+      component.ngOnChanges({ cartItem: new SimpleChange(undefined, item, true) });
+      component.ngOnInit();
+    };
+
+    it('holds the step until it knows whether the waiver is needed', async () => {
+      const { component, finish } = build({ items: [{ facilityId: 2, winterLiabilityWaiver: true }] });
+      create(component, waiverItem());
+
+      expect(component.waiverLoading).toBeTrue();
+
+      await finish();
+      expect(component.waiverLoading).toBeFalse();
+      expect(component.waiverRequired).toBeTrue();
+    });
+
+    it('fetches the facility once when the step opens', async () => {
+      const { component, facilities, finish } = build({ items: [] });
+      create(component, waiverItem());
+      await finish();
+
+      expect(facilities.getFacility).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the step without a waiver when the facility lookup fails', async () => {
+      const { component, finish } = build(null);
+      create(component, waiverItem());
+      await finish();
+
+      expect(component.waiverLoading).toBeFalse();
+      expect(component.waiverRequired).toBeFalse();
+    });
+
+    it('does not wait when the cart item has no facility', () => {
+      const { component, facilities } = build(null);
+      create(component, { collectionId: 'bcparks_15' });
+
+      expect(component.waiverLoading).toBeFalse();
+      expect(facilities.getFacility).not.toHaveBeenCalled();
+    });
   });
 });

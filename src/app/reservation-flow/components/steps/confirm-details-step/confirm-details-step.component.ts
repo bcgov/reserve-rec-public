@@ -26,6 +26,8 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
   @Output() stepValidated = new EventEmitter<boolean>();
   
   waiverRequired = false;
+  // True until we know whether the waiver applies, so its content doesn't pop in after the page shows.
+  waiverLoading = false;
   winterConditionsCheck = false;
   waiverUrl = '';
   waiverFilename = '';
@@ -39,7 +41,8 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
   ) {}
   
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['cartItem']) {
+    // The first change is handled by ngOnInit; checking here too fetched the facility twice.
+    if (changes['cartItem'] && !changes['cartItem'].firstChange) {
       this.checkWaiverRequired();
       this.validateStep();
     }
@@ -145,9 +148,11 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
 
     if (!this.cartItem?.collectionId || !this.cartItem?.facilityId) {
       this.waiverRequired = false;
+      this.waiverLoading = false;
       return;
     }
 
+    this.waiverLoading = true;
     try {
       const facilityResponse = await this.facilityService.getFacility(
         this.cartItem.collectionId
@@ -164,6 +169,8 @@ export class ConfirmDetailsStepComponent implements OnInit, OnChanges, OnDestroy
       console.error('Error checking facility features:', error);
       this.waiverRequired = false;
       this.validateStep();
+    } finally {
+      this.waiverLoading = false;
     }
   }
   

@@ -141,14 +141,25 @@
     return prefix + '.' + lastUser;
   }
 
-  // Expiry in ms from the JWT payload, or null when unreadable (no signature check needed).
-  function tokenExpiryMs(token) {
+  // JWT payload, or null when unreadable (no signature check needed).
+  function tokenPayload(token) {
     try {
-      var payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      return payload.exp ? payload.exp * 1000 : null;
+      return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     } catch (e) {
       return null;
     }
+  }
+
+  // Expiry in ms from the JWT payload, or null when unreadable.
+  function tokenExpiryMs(token) {
+    var payload = tokenPayload(token);
+    return payload && payload.exp ? payload.exp * 1000 : null;
+  }
+
+  // Amplify's clockDrift is server minus device ms; a fast device clock otherwise sees every token as expired.
+  function serverNow(keyPrefix) {
+    var drift = keyPrefix ? Number(localStorage.getItem(keyPrefix + '.clockDrift')) : 0;
+    return Date.now() + (isFinite(drift) ? drift : 0);
   }
 
   function getAmplifyToken(clientId) {
@@ -158,7 +169,7 @@
     if (!token) return null;
     // A malformed token is left for the server to reject
     var exp = tokenExpiryMs(token);
-    if (exp !== null && exp < Date.now()) return null;
+    if (exp !== null && exp < serverNow(keyPrefix)) return null;
     return token;
   }
 
@@ -207,6 +218,8 @@
     if (!result.AccessToken) throw new Error('Token refresh returned no access token');
     localStorage.setItem(keyPrefix + '.accessToken', result.AccessToken);
     if (result.IdToken) localStorage.setItem(keyPrefix + '.idToken', result.IdToken);
+    var issuedAt = (tokenPayload(result.AccessToken) || {}).iat;
+    if (issuedAt) localStorage.setItem(keyPrefix + '.clockDrift', String(issuedAt * 1000 - Date.now()));
     wsToken = result.AccessToken;
     return wsToken;
   }
@@ -214,9 +227,10 @@
   // Resolves a token with more than the refresh margin left, refreshing if needed.
   // Rejects with sessionExpired when the refresh token is rejected.
   function ensureFreshToken(force) {
-    var token = getAmplifyToken(config.PUBLIC_USER_POOL_CLIENT_ID);
+    var clientId = config.PUBLIC_USER_POOL_CLIENT_ID;
+    var token = getAmplifyToken(clientId);
     var exp = token && tokenExpiryMs(token);
-    if (!force && token && (exp === null || exp - Date.now() > TOKEN_REFRESH_MARGIN_MS)) {
+    if (!force && token && (exp === null || exp - serverNow(amplifyKeyPrefix(clientId)) > TOKEN_REFRESH_MARGIN_MS)) {
       wsToken = token;
       return Promise.resolve(token);
     }

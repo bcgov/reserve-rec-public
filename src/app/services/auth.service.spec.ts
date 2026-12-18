@@ -12,6 +12,7 @@ import { LoadingService } from './loading.service';
 import { Constants } from '../constants';
 import { FeatureFlagService } from './feature-flag.service';
 import { ToastService, ToastTypes } from './toast.service';
+import { ServerTimeService } from './server-time.service';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -204,6 +205,59 @@ describe('AuthService', () => {
 
     expect(logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  describe('token expiry on a device with a wrong clock', () => {
+    const MIN = 60_000;
+    const deviceNow = Date.UTC(2026, 11, 18, 18, 0, 0);
+    const sessionExpiringAt = (expMs: number) => ({
+      tokens: { accessToken: { payload: { exp: expMs / 1000 }, toString: () => 'access' } }
+    });
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(deviceNow));
+    });
+    afterEach(() => {
+      jasmine.clock().uninstall();
+      Amplify.configure({}, {});
+    });
+
+    async function scheduledRefreshAfter(tokenLifeMs: number, deviceAheadMs: number): Promise<number> {
+      if (deviceAheadMs) {
+        TestBed.inject(ServerTimeService).record({ serverTime: deviceNow - deviceAheadMs });
+      }
+      const getTokens = jasmine.createSpy('getTokens')
+        .and.resolveTo(sessionExpiringAt(deviceNow - deviceAheadMs + tokenLifeMs).tokens);
+      Amplify.configure({}, { Auth: { tokenProvider: { getTokens } } });
+      await service.setRefresh();
+      expect(getTokens).toHaveBeenCalledOnceWith({ forceRefresh: false });
+      const next = spyOn(service, 'setRefresh').and.resolveTo();
+      let elapsed = 0;
+      while (!next.calls.count() && elapsed < 2 * tokenLifeMs) {
+        jasmine.clock().tick(MIN);
+        elapsed += MIN;
+      }
+      return elapsed;
+    }
+
+    it('schedules the refresh at half the token life by server time when the device runs 10 minutes fast', async () => {
+      expect(await scheduledRefreshAfter(30 * MIN, 10 * MIN)).toBe(15 * MIN);
+    });
+
+    it('schedules the refresh at half the token life with no server offset', async () => {
+      expect(await scheduledRefreshAfter(30 * MIN, 0)).toBe(15 * MIN);
+    });
+
+    it('does not refresh a token the device clock thinks has expired', async () => {
+      TestBed.inject(ServerTimeService).record({ serverTime: deviceNow - 10 * MIN });
+      service.jwtToken = 'current';
+      service.session.set(sessionExpiringAt(deviceNow - 10 * MIN + 5 * MIN) as any);
+      const refresh = spyOn(service, 'setRefresh').and.resolveTo();
+
+      expect(await service.getFreshToken()).toBe('current');
+      expect(refresh).not.toHaveBeenCalled();
+    });
   });
 
   describe('getFreshToken', () => {

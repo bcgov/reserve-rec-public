@@ -21,6 +21,9 @@
   let waitEnded = false;       // queue closed or sign-in expired: no reconnects, no leave warning
   let joinParams = null;
   let isMode2 = false;         // true when handling full-site Mode 2 queue
+  let sessionElsewhere = false; // another tab or device holds the account's entry: no reconnects
+  let currentState = null;
+  let tabId = null;
 
   const MAX_RECONNECT_DELAY_MS = 30000;
   const MAX_JOIN_RETRY_DELAY_MS = 30000;
@@ -31,6 +34,7 @@
   const STATES = ['loading', 'preopen', 'randomizing', 'releasing', 'admitted', 'mode2', 'notice', 'error'];
 
   function showState(name) {
+    currentState = name;
     STATES.forEach(function (s) {
       var el = document.getElementById('state-' + s);
       if (el) el.classList.toggle('d-none', s !== name);
@@ -43,10 +47,23 @@
     console.error('[WaitingRoom]', msg);
   }
 
-  // Card for a refusal the visitor can act on; link is optional ({ text, href }).
-  function showNotice(title, message, link) {
+  // Card for a refusal the visitor can act on; link is optional ({ text, href }),
+  // as are opts.hint and opts.action ({ text, onClick }), a button before the link.
+  function showNotice(title, message, link, opts) {
+    opts = opts || {};
     setText('notice-title', title);
     setText('notice-message', message);
+    var hint = document.getElementById('notice-hint');
+    if (hint) {
+      hint.textContent = opts.hint || '';
+      hint.classList.toggle('d-none', !opts.hint);
+    }
+    var btn = document.getElementById('notice-action');
+    if (btn) {
+      btn.classList.toggle('d-none', !opts.action);
+      btn.textContent = opts.action ? opts.action.text : '';
+      btn.onclick = opts.action ? opts.action.onClick : null;
+    }
     var a = document.getElementById('notice-link');
     if (a) {
       a.classList.toggle('d-none', !link);
@@ -71,6 +88,48 @@
     saveReturnUrl();
     showNotice('Sign-in expired', 'Your sign-in has expired. Sign in again to rejoin the queue.',
       { text: 'Sign in', href: APP_BASE + 'login?reason=waiting-room' });
+  }
+
+  // The server tells tabs of one account apart by this id; a duplicated tab copies it.
+  function getTabId() {
+    var id = sessionStorage.getItem('wr_tab');
+    if (id && /^[A-Za-z0-9-]{1,64}$/.test(id)) return id;
+    if (window.crypto && crypto.randomUUID) {
+      id = crypto.randomUUID();
+    } else {
+      id = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (b) {
+        return ('0' + b.toString(16)).slice(-2);
+      }).join('');
+    }
+    sessionStorage.setItem('wr_tab', id);
+    return id;
+  }
+
+  // Shows a notice until the visitor takes the session back; the link leaves the page.
+  function waitForTakeover(title, message, hint, actionText, linkText) {
+    sessionElsewhere = true;
+    return new Promise(function (resolve) {
+      showNotice(title, message, { text: linkText, href: APP_BASE }, {
+        hint: hint,
+        action: { text: actionText, onClick: function () { sessionElsewhere = false; resolve(); } },
+      });
+    });
+  }
+
+  // A newer connection for the account replaced this one; the server closes ours next.
+  async function onSessionReplaced() {
+    if (isAdmitted || waitEnded || sessionElsewhere) return;
+    clearInterval(statusCheckInterval);
+    clearTimeout(reconnectTimeout);
+    reconnectTimeout = null;
+    if (ws) { ws.close(); ws = null; }
+    var resumeState = currentState;
+    await waitForTakeover('Disconnected', 'This account opened the waiting room on another device or tab.',
+      'Using it here will disconnect the other one.', 'Use here', 'Return to home page');
+    showState(resumeState);
+    reconnectAttempts = 0;
+    startStatusCheck();
+    connectWebSocket();
   }
 
   // Keys: CognitoIdentityServiceProvider.{clientId}.LastAuthUser, then .{user}.accessToken.
@@ -170,10 +229,10 @@
   // The socket misses an admission made before it connected, and any push while it is
   // down, so the entry is read again on each connect and every minute (rejoining is idempotent).
   async function checkStatus() {
-    if (isAdmitted || waitEnded) return;
+    if (isAdmitted || waitEnded || sessionElsewhere) return;
     try {
       var result = await joinQueue(await ensureFreshToken(), joinParams);
-      if (isAdmitted || waitEnded) return;
+      if (isAdmitted || waitEnded || sessionElsewhere) return;
       if (result && !result.retry && !result.idTokenInvalid) finishIfDone(result);
     } catch (e) {
       if (e.sessionExpired) showSessionExpired();
@@ -315,7 +374,7 @@
         'Authorization': 'Bearer ' + token,
         'X-Id-Token': idToken,
       },
-      body: JSON.stringify(params),
+      body: JSON.stringify(Object.assign({ tabId: tabId }, params)),
     });
 
     // Only a 401 means "not signed in"; 403 carries a refusal reason below.
@@ -437,14 +496,16 @@
       }
       return;
     }
-    if (isAdmitted || waitEnded) return;
+    if (isAdmitted || waitEnded || sessionElsewhere) return;
 
     var url = config.WS_URL
       + '?token=' + encodeURIComponent(wsToken)
-      + '&queueId=' + encodeURIComponent(queueId);
+      + '&queueId=' + encodeURIComponent(queueId)
+      + '&tab=' + encodeURIComponent(tabId);
 
     console.debug('[WaitingRoom] Connecting WebSocket…');
-    ws = new WebSocket(url);
+    var socket = new WebSocket(url);
+    ws = socket;
 
     ws.onopen = function () {
       console.debug('[WaitingRoom] WebSocket connected');
@@ -463,6 +524,8 @@
 
     ws.onclose = function (event) {
       console.debug('[WaitingRoom] WebSocket closed', event.code);
+      // A replaced socket can close after Use here has opened its successor.
+      if (socket !== ws) return;
       if (!isAdmitted && !waitEnded) scheduleReconnect();
     };
 
@@ -472,7 +535,7 @@
   }
 
   function scheduleReconnect() {
-    if (reconnectTimeout) return;
+    if (reconnectTimeout || sessionElsewhere) return;
     var delay = Math.min(1000 * Math.pow(2, reconnectAttempts), MAX_RECONNECT_DELAY_MS);
     reconnectAttempts++;
     console.debug('[WaitingRoom] Reconnecting in', delay, 'ms (attempt', reconnectAttempts, ')');
@@ -513,6 +576,10 @@
 
       case 'queueClosed':
         proceedToBooking();
+        break;
+
+      case 'sessionReplaced':
+        onSessionReplaced();
         break;
 
       default:
@@ -644,6 +711,8 @@
       // Step 1 — Fetch config (no auth required)
       config = await fetchConfig();
 
+      tabId = getTabId();
+
       // Step 2 — Get JWT from Amplify localStorage
       try {
         await ensureFreshToken();
@@ -678,6 +747,12 @@
       // Closed queue, or admitted before a reload: no queue UI or WebSocket needed.
       queueId = joinResult.queueId;
       if (finishIfDone(joinResult)) return;
+
+      if (joinResult.otherSession) {
+        await waitForTakeover('Signed in on another device',
+          'This account has the waiting room open on another device or tab. Continuing here will disconnect it.',
+          null, 'Continue here', 'Cancel');
+      }
 
       // Step 5 — Show initial UI state based on queue status
       var status = joinResult.queueStatus;
@@ -720,7 +795,8 @@
 
   // ── Leave-page warning ────────────────────────────────────────────────────
   window.addEventListener('beforeunload', function (e) {
-    if (!isAdmitted && !waitEnded && queueId) {
+    // While another tab holds the entry, leaving does not remove the visitor from the queue.
+    if (!isAdmitted && !waitEnded && !sessionElsewhere && queueId) {
       e.preventDefault();
       // Modern browsers show their own message, but we still set returnValue
       e.returnValue = 'Leaving this page will remove you from the waiting room. Are you sure?';

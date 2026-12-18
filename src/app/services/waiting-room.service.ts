@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { lastValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
+import { ServerTimeService } from './server-time.service';
 
 export interface AdmissionContext {
   facilityKey: string;
@@ -12,11 +13,15 @@ export interface AdmissionContext {
 @Injectable({ providedIn: 'root' })
 export class WaitingRoomService {
   private readonly STORAGE_KEY = 'wr_admission';
+  // Claim times (device ms) written by waitingroom.js after each successful claim.
+  private readonly CLAIMS_KEY = 'wr_claims';
+  private readonly LOOP_CLAIMS = 3;
+  private readonly LOOP_WINDOW_MS = 60 * 1000;
 
   /** True when a Mode 2 (site-wide) queue is currently active. */
   public mode2Active = signal<boolean>(false);
 
-  constructor(private apiService: ApiService) {}
+  constructor(private apiService: ApiService, private serverTime: ServerTimeService) {}
 
   /** Called once at app startup to hydrate the mode2Active signal. */
   async loadMode2Status(): Promise<void> {
@@ -43,15 +48,28 @@ export class WaitingRoomService {
   hasValidAdmission(facilityKey: string, dateKey: string): boolean {
     const admission = this.getAdmission();
     if (!admission) return false;
-    const now = Math.floor(Date.now() / 1000);
-    if (admission.facilityKey === 'MODE2#global#1') {
-      return admission.tokenExpiry > now;
+    const matches = admission.facilityKey === 'MODE2#global#1' ||
+      (admission.facilityKey === facilityKey && admission.dateKey === dateKey);
+    if (!matches) return false;
+    // Repeated claims mean this check is looping; the booking API still verifies the admission cookie.
+    return !this.isExpired(admission) || this.recentClaimCount() >= this.LOOP_CLAIMS;
+  }
+
+  /** tokenExpiry is in server seconds, so compare on server time, not the device clock. */
+  isExpired(admission: Pick<AdmissionContext, 'tokenExpiry'>): boolean {
+    return admission.tokenExpiry <= Math.floor(this.serverTime.now().toMillis() / 1000);
+  }
+
+  private recentClaimCount(): number {
+    try {
+      const claims: unknown = JSON.parse(sessionStorage.getItem(this.CLAIMS_KEY) || '[]');
+      const now = Date.now();
+      return Array.isArray(claims)
+        ? claims.filter(t => typeof t === 'number' && now - t < this.LOOP_WINDOW_MS).length
+        : 0;
+    } catch {
+      return 0;
     }
-    return (
-      admission.facilityKey === facilityKey &&
-      admission.dateKey === dateKey &&
-      admission.tokenExpiry > now
-    );
   }
 
   clearAdmission(): void {

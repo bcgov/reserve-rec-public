@@ -1,0 +1,26 @@
+<label class="form-label" [for]="inputId">{{ label }} @if (required) { <span class="text-danger">*</span> }</label>
+<div class="input-group">
+  <input
+    [id]="inputId"
+    class="form-control"
+    placeholder="Start typing to search..."
+    autocomplete="off"
+    [(ngModel)]="search"
+    [ngModelOptions]="{ standalone: true }"
+    [typeahead]="options"
+    typeaheadOptionField="display"
+    [typeaheadMinLength]="2"
+    [typeaheadOptionsLimit]="5"
+    [attr.aria-required]="required ? 'true' : null"
+    [attr.aria-invalid]="control.hasError('selection') || (control.touched && control.hasError('required')) ? 'true' : null"
+    [attr.aria-describedby]="control.hasError('selection') || (control.touched && control.hasError('required')) ? inputId + '-error' : null"
+    (input)="onInput($event)"
+    (typeaheadOnSelect)="onSelect($event.item.value)">
+  <button type="button" class="btn btn-outline-secondary" aria-label="Clear province or state" (click)="clear()">&times;</button>
+</div>
+@if (control.hasError('selection')) {
+  <div class="text-danger" [id]="inputId + '-error'">Select a province or state from the list.</div>
+} @else if (control.touched && control.hasError('required')) {
+  <div class="text-danger" [id]="inputId + '-error'">Province, state or territory is required.</div>
+}
+  

@@ -1,9 +1,9 @@
-import { AfterViewChecked, AfterViewInit, Component, ElementRef, OnInit } from '@angular/core';
+import { AfterViewChecked, AfterViewInit, ChangeDetectorRef, Component, ElementRef, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AmplifyAuthenticatorModule, AuthenticatorService } from '@aws-amplify/ui-angular';
 import { AuthService } from '../services/auth.service';
+import { TypeaheadModule } from 'ngx-bootstrap/typeahead';
 import { AuthValidationService, SignUpValidationErrors } from '../services/auth-validation.service';
-import { CA_PROVINCES, US_STATES, COUNTRIES } from '../data/geographical.data';
 import {
   signIn,
   signUp,
@@ -14,11 +14,13 @@ import {
 
 import { ActivatedRoute, Router } from '@angular/router';
 import { Constants } from '../constants';
+import { allCountriesPicklist, allProvinces, allProvincesPickList, getCountryCodeFromName } from '../utils/address-utils';
+import { FormsModule } from '@angular/forms';
 
 
 @Component({
     selector: 'app-login',
-    imports: [CommonModule, AmplifyAuthenticatorModule],
+    imports: [CommonModule, AmplifyAuthenticatorModule, TypeaheadModule, FormsModule],
     // The root AuthenticatorService keeps the services and form config from the
     // first visit: after a sign-out its machine skips INIT, so a second visit
     // gets a form wired to the destroyed component (#1031). One per visit.
@@ -49,7 +51,14 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
   provinceError = '';
   postalCodeError = '';
   countryError = '';
+  vehicleProvinceError = '';
   summaryError = ''; // Track summary error message for display
+  
+  countrySearch = '';
+  provinceSearch = '';
+  vehicleProvinceSearch = '';
+  selectedCountryCode: string | undefined;
+  selectedVehicleProvinceCode: string | undefined;
 
   // Placeholders are a single space to suppress Amplify's default placeholder,
   // which just repeats the label.
@@ -88,6 +97,7 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
     provinceError: 'Province',
     postalCodeError: 'Postal Code',
     countryError: 'Country',
+    vehicleProvinceError: 'Vehicle registration province or state',
   };
 
   // Sign-up failures a user can act on. Anything unlisted keeps the generic
@@ -119,6 +129,7 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
     this.provinceError = '';
     this.postalCodeError = '';
     this.countryError = '';
+    this.vehicleProvinceError = '';
     this.summaryError = '';
     this.takenEmail = '';
   }
@@ -161,7 +172,15 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
       }
 
       try {
-        return await signUp(input);
+        const attributes = input.options?.userAttributes;
+        const countryCode = getCountryCodeFromName(attributes?.['custom:country']);
+        return await signUp({
+          ...input,
+          options: {
+            ...input.options,
+            userAttributes: { ...attributes, 'custom:country': countryCode },
+          },
+        });
       } catch (error) {
         this.failSignUp(error, email);
       }
@@ -249,21 +268,26 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
     email: string,
     password: string,
     attributes: Record<string, unknown>
-  ): SignUpValidationErrors {
+  ): SignUpValidationErrors & { vehicleProvinceError: string } {
     const value = (key: string) => String(attributes[key] ?? '');
-    const errors = this.validationService.validateSignUp({
-      email,
-      password,
-      givenName: value('given_name'),
-      familyName: value('family_name'),
-      mobilePhone: value('custom:mobilePhone'),
-      homePhone: value('custom:secondaryNumber'),
-      streetAddress: value('custom:streetAddress'),
-      city: value('custom:city'),
-      province: value('custom:province'),
-      postalCode: value('custom:postalCode'),
-      country: value('custom:country'),
-    });
+    const errors = {
+      ...this.validationService.validateSignUp({
+        email,
+        password,
+        givenName: value('given_name'),
+        familyName: value('family_name'),
+        mobilePhone: value('custom:mobilePhone'),
+        homePhone: value('custom:secondaryNumber'),
+        streetAddress: value('custom:streetAddress'),
+        city: value('custom:city'),
+        province: value('custom:province'),
+        postalCode: value('custom:postalCode'),
+        country: value('custom:country'),
+      }),
+      vehicleProvinceError: this.vehicleProvinceSearch.trim() && !this.selectedVehicleProvinceCode
+        ? 'Select a province or state from the list.'
+        : '',
+    };
 
     Object.entries(errors).forEach(([key, message]) => {
       (this as unknown as Record<string, string>)[key] = message;
@@ -320,28 +344,68 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
     private router: Router,
     private authenticator: AuthenticatorService,
     private validationService: AuthValidationService,
-    private el: ElementRef<HTMLElement>
+    private el: ElementRef<HTMLElement>,
+    private cdr: ChangeDetectorRef
   ) {}
   currentDate = '';
 
-  countries: string[] = COUNTRIES
-  canadianProvinces: string[] = CA_PROVINCES
-  usStates: string[] = US_STATES
+  public allCountriesPicklist = allCountriesPicklist
+  public allProvincesPicklist = allProvincesPickList
 
-  // Offer all provinces and states to users for license plates
-  allProvincesStates: string[] = ['Other', '', ...CA_PROVINCES, '', ...US_STATES];
-  filteredProvinces: string[] = [];
+  filterProv: typeof allProvinces = [];
 
-  onCountryChange(event: Event): void {
-    const selected = (event.target as HTMLSelectElement).value;
-    this.validateCountry(event);
+  private updateProvinceOptions(country: string | null): void {
+    this.filterProv = country
+      ? allProvinces.filter(prov => prov.parent === country)
+      : [];
+    this.cdr.detectChanges();
+  }
 
-    if (selected === 'Canada') {
-      this.filteredProvinces = this.canadianProvinces;
-    } else if (selected === 'United States of America') {
-      this.filteredProvinces = this.usStates;
-    } else {
-      this.filteredProvinces = ['Other'];
+  onCountryChange(countryCode: string | null): void {
+    const code = getCountryCodeFromName(countryCode);
+    if (code !== this.selectedCountryCode) {
+      this.provinceSearch = '';
+      this.authenticator.updateForm({ name: 'custom:province', value: '' });
+    }
+    this.selectedCountryCode = code;
+    this.updateProvinceOptions(code ?? null);
+    this.provinceError = '';
+    this.updateErrorSummary();
+  }
+
+  onCountryInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.onCountryChange(getCountryCodeFromName(value) ?? null);
+  }
+
+  onVehicleProvinceInput(event: Event): void {
+    event.stopPropagation();
+    const value = (event.target as HTMLInputElement).value;
+    const selected = allProvincesPickList.find(item => item.value === this.selectedVehicleProvinceCode);
+    if (value !== selected?.display) {
+      this.selectedVehicleProvinceCode = undefined;
+      this.authenticator.updateForm({ name: 'custom:vehicleRegLocale', value: '' });
+    }
+  }
+
+  onCountrySelected(countryCode: string): void {
+    this.onCountryChange(countryCode);
+    const country = allCountriesPicklist.find(item => item.value === countryCode);
+    if (country) {
+      this.countryError = '';
+      this.updateErrorSummary();
+      this.authenticator.updateForm({ name: 'custom:country', value: country.display });
+    }
+  }
+
+  onVehicleRegProvinceSelected(provinceCode: string): void {
+    const province = allProvincesPickList.find(item => item.value === provinceCode);
+    if (province) {
+      this.selectedVehicleProvinceCode = province.value;
+      this.vehicleProvinceSearch = province.display;
+      this.vehicleProvinceError = '';
+      this.updateErrorSummary();
+      this.authenticator.updateForm({ name: 'custom:vehicleRegLocale', value: province.value });
     }
   }
 
@@ -473,7 +537,7 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
 
   validateProvince(event: Event): void {
     const input = (event.target as HTMLInputElement).value;
-    this.provinceError = this.validationService.validateProvince(input);
+    this.provinceError = this.validationService.validateProvince(input, this.selectedCountryCode ?? '');
     this.updateErrorSummary();
   }
 

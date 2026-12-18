@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, Input, Output, EventEmitter, OnInit, signal, OnDestroy, inject, DestroyRef, ChangeDetectorRef, AfterViewChecked } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NgdsFormsModule } from '@digitalspace/ngds-forms';
 import { StepperService } from '../../../services/stepper.service';
 import { CartItem } from '../../../../services/cart.service';
@@ -11,6 +11,7 @@ import { RouterLink } from '@angular/router';
 import { AccountInfo, AccountInfoComponent } from '../../../../shared/components/account-info/account-info.component';
 import { toWorldlineBillingLocation } from '../../../../data/worldline-billing-location';
 import { getBookingCompletionDetails } from '../../../../utils/reservation-form.utils';
+import { allCountriesPicklist, allProvinces, getCountryCodeFromName, getCountryNameFromCode, getProvinceNameFromCode } from '../../../../utils/address-utils';
 
 // Used for Worldline custom checkout form
 declare let customcheckout: any;
@@ -56,6 +57,8 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
   billingAddressOption: BillingAddressOption = 'account';
   alternateBillingDetails: BillingDetails = this.emptyBillingDetails();
 
+  billingCountryControl = new FormControl<string | null>(null);
+
   private checkoutInstance: any;
   private cardNumberField: any;
   private cardExpiryField: any;
@@ -96,13 +99,15 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
     const details = this.billingAddressOption === 'account'
       ? this.accountBillingDetails
       : this.alternateBillingDetails;
+    const countryCode = getCountryCodeFromName(details.country);
+    const provinceRequired = !countryCode || allProvinces.some(province => province.parent === countryCode);
     return Boolean(
       details.firstName.trim() &&
       details.lastName.trim() &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email.trim()) &&
       details.address1.trim() &&
       details.city.trim() &&
-      details.province.trim() &&
+      (!provinceRequired || details.province.trim()) &&
       details.postalCode.trim() &&
       details.country.trim() &&
       details.phoneNumber.trim()
@@ -154,7 +159,7 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
   // Construct an AccountInfo object for display in the account info component
   get accountInfo(): AccountInfo {
     const details = this.accountBillingDetails;
-    const cityLine = [details.city, details.province].filter(Boolean)
+    const cityLine = [details.city, getProvinceNameFromCode(details.province)].filter(Boolean)
       .join(details.city && details.province ? ', ' : '') +
       (details.postalCode ? ` ${details.postalCode}` : '');
     const fullName = `${details.firstName} ${details.lastName}`.trim() || 'Not provided';
@@ -166,7 +171,7 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
         details.address1 || 'Not provided',
         ...(details.address2 ? [details.address2] : []),
         cityLine,
-        details.country
+        getCountryNameFromCode(details.country)
       ],
       phoneHeading: 'Mobile phone',
       phones: [{ value: details.phoneNumber || 'Not provided' }]
@@ -178,6 +183,20 @@ export class PaymentStepComponent implements OnInit, AfterViewInit, AfterViewChe
     private apiService: ApiService,
     private cdr: ChangeDetectorRef
   ) {}
+
+  public allCountriesPicklist = allCountriesPicklist;
+
+  filterProv: typeof allProvinces = [];
+
+  onCountryChange(countryCode: string | null): void {
+    const code = getCountryCodeFromName(countryCode);
+    if (code !== getCountryCodeFromName(this.alternateBillingDetails.country)) {
+      this.alternateBillingDetails.province = '';
+    }
+    this.alternateBillingDetails.country = code ?? '';
+    this.filterProv = code ? allProvinces.filter(prov => prov.parent === code) : [];
+    this.validateStep();
+  }
   
   ngOnInit(): void {
     this.form?.valueChanges.pipe(

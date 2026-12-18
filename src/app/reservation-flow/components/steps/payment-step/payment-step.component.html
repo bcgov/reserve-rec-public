@@ -211,31 +211,35 @@
                     required
                   />
                 </div>
-                <div class="col-12 col-md-6">
-                  <label for="billing-province" class="form-label">Province, state, or territory</label>
-                  <input
-                    id="billing-province"
-                    class="form-control"
-                    type="text"
-                    autocomplete="address-level1"
+                <div class="col-md-6">
+                  <ngds-typeahead-input
+                    [control]="billingCountryControl"
+                    [selectionListItems]="allCountriesPicklist"
+                    label="Select country"
+                    placeholder="Select country"
+                    [emitValueChangeWhenNull]="true"
+                    [invalidConfig]="{ messages: { country: 'Please select a valid country.' } }"
+                    [resetButton]="true"
+                    (valueChange)="onCountryChange($event)">
+                  </ngds-typeahead-input>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="billing-province-select">Province or state @if (filterProv.length) { <span class="text-danger">*</span> }</label>
+                  <select
+                    id="billing-province-select"
+                    class="form-select"
                     [(ngModel)]="alternateBillingDetails.province"
                     [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="validateStep()"
-                    required
-                  />
-                </div>
-                <div class="col-12 col-md-6">
-                  <label for="billing-country" class="form-label">Country</label>
-                  <input
-                    id="billing-country"
-                    class="form-control"
-                    type="text"
-                    autocomplete="country-name"
-                    [(ngModel)]="alternateBillingDetails.country"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="validateStep()"
-                    required
-                  />
+                    [disabled]="!filterProv.length"
+                    (ngModelChange)="validateStep()">
+                    <option value="">Select Province / State</option>
+                    @for (prov of filterProv; track prov) {
+                      <option [value]="prov.code" [disabled]="!prov.code">{{ prov.name }}</option>
+                    }
+                  </select>
+                  @if (alternateBillingDetails.country && !filterProv.length) {
+                    <div class="form-text">No province or state is required for this country.</div>
+                  }
                 </div>
               </div>
             }

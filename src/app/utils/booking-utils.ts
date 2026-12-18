@@ -4,6 +4,7 @@
  */
 import { DateTime } from 'luxon';
 import { Constants } from '../constants';
+import { getProvinceNameFromCode } from './address-utils';
 
 export class BookingUtils {
   
@@ -238,7 +239,7 @@ export class BookingUtils {
     const firstVehicle = Array.isArray(booking?.vehicleInformation)
       ? booking.vehicleInformation[0]
       : null;
-    return firstVehicle?.licensePlateRegistrationRegion || '';
+    return getProvinceNameFromCode(firstVehicle?.licensePlateRegistrationRegion || '');
   }
 
   /**

@@ -1,5 +1,23 @@
 import { AuthValidationService } from './auth-validation.service';
 
+describe('country-dependent province validation', () => {
+  const service = new AuthValidationService();
+
+  it('requires a province for countries with subdivisions, including country names', () => {
+    expect(service.validateProvince('', 'CA')).toBe('Province is required');
+    expect(service.validateProvince(' ', 'Canada')).toBe('Province is required');
+    expect(service.validateProvince('CA-BC', 'CA')).toBe('');
+  });
+
+  it('allows an empty province only for a recognized country without subdivisions', () => {
+    expect(service.validateProvince('', 'AI')).toBe('');
+    expect(service.validateProvince('', 'Anguilla')).toBe('');
+    expect(service.validateProvince('', '')).toBe('Province is required');
+    expect(service.validateProvince('', 'invalid')).toBe('Province is required');
+    expect(service.validateCountry('invalid')).toBe('Please select a valid country');
+  });
+});
+
 describe('AuthValidationService.validatePassword', () => {
   const service = new AuthValidationService();
 

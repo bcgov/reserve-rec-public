@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { PaymentStepComponent } from './payment-step.component';
 import { StepperService } from '../../../services/stepper.service';
 import { ApiService } from '../../../../services/api.service';
+import { provideRouter } from '@angular/router';
 
 describe('PaymentStepComponent', () => {
   let component: PaymentStepComponent;
@@ -192,6 +193,87 @@ describe('PaymentStepComponent', () => {
     }));
   });
 
+  it('converts ISO subdivision codes for Worldline and displays account names', () => {
+    component.user['custom:country'] = 'CA';
+    component.user['custom:province'] = 'CA-BC';
+    apiService.post.and.returnValue(of({ success: true }) as any);
+    checkoutInstance.createToken.and.callFake((callback: (result: any) => void) => callback({ token: 'token-1' }));
+
+    expect(component.accountInfo.addressLines.join(' ')).toContain('British Columbia');
+    component.onSubmit();
+
+    expect(apiService.post).toHaveBeenCalledWith('transactions', jasmine.objectContaining({
+      country: 'CA', province: 'BC',
+    }));
+  });
+
+  it('converts a US subdivision code for Worldline', () => {
+    component.user['custom:country'] = 'US';
+    component.user['custom:province'] = 'US-WA';
+    apiService.post.and.returnValue(of({ success: true }) as any);
+    checkoutInstance.createToken.and.callFake((callback: (result: any) => void) => callback({ token: 'token-1' }));
+
+    component.onSubmit();
+
+    expect(apiService.post).toHaveBeenCalledWith('transactions', jasmine.objectContaining({
+      country: 'US', province: 'WA',
+    }));
+  });
+
+  it('sends the Worldline placeholder for a non-Canadian, non-US subdivision', () => {
+    component.user['custom:country'] = 'DE';
+    component.user['custom:province'] = 'DE-BY';
+    apiService.post.and.returnValue(of({ success: true }) as any);
+    checkoutInstance.createToken.and.callFake((callback: (result: any) => void) => callback({ token: 'token-1' }));
+
+    component.onSubmit();
+
+    expect(apiService.post).toHaveBeenCalledWith('transactions', jasmine.objectContaining({
+      country: 'DE', province: '--',
+    }));
+    expect(component.user['custom:province']).toBe('DE-BY');
+  });
+
+  it('permits a country without subdivisions and requires one after switching to Canada', () => {
+    component.user['custom:country'] = 'AI';
+    component.user['custom:province'] = '';
+    expect(component.isFormValid()).toBeTrue();
+    component.user['custom:country'] = 'CA';
+    expect(component.isFormValid()).toBeFalse();
+  });
+
+  it('submits an alternate billing country without a subdivision', () => {
+    component.billingAddressOption = 'different';
+    component.alternateBillingDetails = {
+      firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com',
+      address1: '12 Main Street', address2: '', city: 'The Valley',
+      province: '', postalCode: 'AI-2640', country: 'AI', phoneNumber: '+12505550123',
+    };
+    apiService.post.and.returnValue(of({ success: true }) as any);
+    checkoutInstance.createToken.and.callFake((callback: (result: any) => void) => callback({ token: 'token-1' }));
+
+    component.onSubmit();
+
+    expect(apiService.post).toHaveBeenCalledWith('transactions', jasmine.objectContaining({
+      country: 'AI', province: '--',
+    }));
+  });
+
+  it('clears the alternate province and updates validation when the country changes', () => {
+    const markStepValid = jasmine.createSpy('markStepValid');
+    (component as any).stepperService = { markStepValid };
+    component.billingAddressOption = 'different';
+    component.onCountryChange('CA');
+    expect(component.filterProv.some(province => province.code === 'CA-BC')).toBeTrue();
+    component.alternateBillingDetails.province = 'CA-BC';
+
+    component.onCountryChange('AI');
+    expect(component.alternateBillingDetails.country).toBe('AI');
+    expect(component.alternateBillingDetails.province).toBe('');
+    expect(component.filterProv.length).toBe(0);
+    expect(markStepValid).toHaveBeenCalled();
+  });
+
   it('requires complete account billing details before tokenizing', () => {
     component.user = {
       sub: 'user-1',
@@ -299,5 +381,38 @@ describe('PaymentStepComponent', () => {
 
     expect(checkoutInstance.createToken).toHaveBeenCalledTimes(1);
     expect(component.isProcessing()).toBeTrue();
+  });
+});
+
+describe('alternate billing address form', () => {
+  it('updates province options through the rendered form and disables empty lists', async () => {
+    await TestBed.configureTestingModule({
+      imports: [PaymentStepComponent],
+      providers: [
+        provideRouter([]),
+        { provide: StepperService, useValue: jasmine.createSpyObj('StepperService', ['markStepValid']) },
+        { provide: ApiService, useValue: jasmine.createSpyObj('ApiService', ['post']) },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PaymentStepComponent);
+    const component = fixture.componentInstance;
+    component.billingAddressOption = 'different';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.billingCountryControl.setValue('CA');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const select = fixture.nativeElement.querySelector('#billing-province-select') as HTMLSelectElement;
+    expect(select.disabled).toBeFalse();
+    select.value = 'CA-BC';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(component.alternateBillingDetails.province).toBe('CA-BC');
+
+    component.billingCountryControl.setValue('AI');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(select.disabled).toBeTrue();
+    expect(component.alternateBillingDetails.province).toBe('');
   });
 });

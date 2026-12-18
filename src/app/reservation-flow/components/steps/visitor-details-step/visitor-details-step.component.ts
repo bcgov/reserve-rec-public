@@ -6,6 +6,7 @@ import { CartItem } from '../../../../services/cart.service';
 import { Utils } from '../../../../utils/utils';
 import { Router } from '@angular/router';
 import { AccountInfo, AccountInfoComponent } from '../../../../shared/components/account-info/account-info.component';
+import { getCountryNameFromCode, getProvinceNameFromCode } from '../../../../utils/address-utils';
 
 @Component({
   selector: 'app-visitor-details-step',
@@ -56,7 +57,7 @@ export class VisitorDetailsStepComponent implements OnInit {
   get accountInfo(): AccountInfo {
     const address = this.formatAddress();
     const city = address['city'] || this.user?.['custom:city'] || '';
-    const province = address['province'] || this.user?.['custom:province'] || '';
+    const province = getProvinceNameFromCode(address['province'] || this.user?.['custom:province'] || '');
     const postalCode = address['postalCode'] || this.user?.['custom:postalCode'] || '';
 
     return {
@@ -66,7 +67,7 @@ export class VisitorDetailsStepComponent implements OnInit {
         address['streetAddress'] || this.user?.['custom:streetAddress'] || 'N/A',
         [city, province].filter(Boolean).join(city && province ? ', ' : '') +
           (postalCode ? ` ${postalCode}` : ''),
-        address['country'] || this.user?.['custom:country'] || ''
+        getCountryNameFromCode(address['country'] || this.user?.['custom:country'] || '')
       ],
       phoneHeading: 'Phone number',
       phones: [

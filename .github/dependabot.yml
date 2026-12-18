@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Only the shared library: a release there opens one bump PR here.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+      time: "06:00"
+      timezone: America/Vancouver
+    allow:
+      - dependency-name: "@digitalspace/reserve-rec-shared"
+    commit-message:
+      prefix: chore(deps)

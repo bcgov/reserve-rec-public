@@ -2,6 +2,7 @@ import { Injectable, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { CartService } from './cart.service';
+import { ServerTimeService } from './server-time.service';
 import { ConfirmationModalComponent } from '../shared/components/confirmation-modal/confirmation-modal.component';
 
 @Injectable({
@@ -13,7 +14,8 @@ export class CartExpiryService implements OnDestroy {
   constructor(
     private cartService: CartService,
     private modalService: BsModalService,
-    private router: Router
+    private router: Router,
+    private serverTime: ServerTimeService
   ) {}
 
   start(): void {
@@ -34,8 +36,8 @@ export class CartExpiryService implements OnDestroy {
     const expiryTime = Math.floor(Number(cartItem.sessionExpiry) / 1000);
     if (!Number.isFinite(expiryTime)) return;
 
-    // Current time epoch
-    const currentTime = Math.floor(Date.now() / 1000);
+    // Server time: a fast device clock would release the hold early
+    const currentTime = Math.floor(this.serverTime.now().toMillis() / 1000);
 
     // Also give the user a couple seconds on 0:00 to submit
     if (expiryTime - currentTime >= -2) return;

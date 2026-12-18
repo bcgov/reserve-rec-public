@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { CartExpiryService } from './cart-expiry.service';
 import { CartItem, CartService } from './cart.service';
+import { ServerTimeService } from './server-time.service';
 import { ConfirmationModalComponent } from '../shared/components/confirmation-modal/confirmation-modal.component';
 
 describe('CartExpiryService', () => {
@@ -89,5 +90,17 @@ describe('CartExpiryService', () => {
     expect(removeFromCart).not.toHaveBeenCalled();
     expect(releaseCartItem).not.toHaveBeenCalled();
     expect(modalShow).not.toHaveBeenCalled();
+  });
+
+  it('keeps the hold when only the device clock says it has expired', () => {
+    const serverNow = 1_800_000_000_000;
+    spyOn(Date, 'now').and.returnValue(serverNow + 15 * 60_000);
+    TestBed.inject(ServerTimeService).record({ serverTime: serverNow });
+    items.set([{ id: 'item-1', sessionExpiry: serverNow + 60_000 } as CartItem]);
+
+    service.tick();
+
+    expect(removeFromCart).not.toHaveBeenCalled();
+    expect(releaseCartItem).not.toHaveBeenCalled();
   });
 });

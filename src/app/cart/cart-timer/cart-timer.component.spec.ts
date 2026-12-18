@@ -1,5 +1,6 @@
 import { CartTimerComponent } from './cart-timer.component';
 import { CartService } from '../../services/cart.service';
+import { ServerTimeService } from '../../services/server-time.service';
 
 describe('CartTimerComponent', () => {
   it('displays the remaining time without owning expiry handling', () => {
@@ -9,7 +10,7 @@ describe('CartTimerComponent', () => {
       items: () => [{ sessionExpiry: now + 90_000 }], // 1m30s in the future
       getCartTimerIsActive: () => true,
     };
-    const component = new CartTimerComponent(cartService as CartService);
+    const component = new CartTimerComponent(cartService as CartService, new ServerTimeService());
 
     component.ngOnInit();
 
@@ -23,7 +24,7 @@ describe('CartTimerComponent', () => {
       items: () => [],
       getCartTimerIsActive: () => true,
     };
-    const component = new CartTimerComponent(cartService as CartService);
+    const component = new CartTimerComponent(cartService as CartService, new ServerTimeService());
 
     component.ngOnInit();
 
@@ -37,12 +38,29 @@ describe('CartTimerComponent', () => {
       items: () => [{ sessionExpiry: Number.NaN }],
       getCartTimerIsActive: () => true,
     };
-    const component = new CartTimerComponent(cartService as CartService);
+    const component = new CartTimerComponent(cartService as CartService, new ServerTimeService());
 
     component.ngOnInit();
 
     expect(component.displayTimer()).toBe('');
     expect(component.visible()).toBeFalse();
+    component.ngOnDestroy();
+  });
+
+  it('counts down on server time when the device clock is fast', () => {
+    const serverNow = 1_800_000_000_000;
+    const serverTime = new ServerTimeService();
+    spyOn(Date, 'now').and.returnValue(serverNow + 15 * 60_000);
+    serverTime.record({ serverTime: serverNow });
+    const cartService = {
+      items: () => [{ sessionExpiry: serverNow + 90_000 }],
+      getCartTimerIsActive: () => true,
+    };
+    const component = new CartTimerComponent(cartService as CartService, serverTime);
+
+    component.ngOnInit();
+
+    expect(component.displayTimer()).toBe('1:30');
     component.ngOnDestroy();
   });
 });

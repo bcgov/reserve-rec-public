@@ -12,14 +12,15 @@ import { LoadingService } from './loading.service';
 import { Constants } from '../constants';
 import { FeatureFlagService } from './feature-flag.service';
 import { ToastService, ToastTypes } from './toast.service';
-import { ServerTimeService } from './server-time.service';
+import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
+import { provideDayUseWaitingRoom } from './waiting-room-host';
 
 describe('AuthService', () => {
   let service: AuthService;
   let loggerService: LoggerService;
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [HttpClient, HttpHandler, ConfigService, provideToastr()]
+      providers: [HttpClient, HttpHandler, ConfigService, provideToastr(), provideDayUseWaitingRoom()]
     });
     service = TestBed.inject(AuthService);
     loggerService = TestBed.inject(LoggerService);

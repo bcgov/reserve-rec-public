@@ -12,7 +12,7 @@ import { ConfirmDetailsStepComponent } from './components/steps/confirm-details-
 import { VisitorDetailsStepComponent } from './components/steps/visitor-details-step/visitor-details-step.component';
 import { EquipmentStepComponent } from './components/steps/equipment-step/equipment-step.component';
 import { PaymentStepComponent } from './components/steps/payment-step/payment-step.component';
-import { AdmissionCountdownComponent } from '../components/admission-countdown/admission-countdown.component';
+import { AdmissionCountdownComponent, WaitingRoomService } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { FeatureFlagService } from '../services/feature-flag.service';
 import { BreadcrumbComponent } from '../shared/breadcrumb/breadcrumb.component';
 import { ViewChild } from '@angular/core';
@@ -86,7 +86,8 @@ export class ReservationFlowComponent implements OnInit, OnDestroy {
     private cartService: CartService,
     private authService: AuthService,
     private bookingService: BookingService,
-    private featureFlagService: FeatureFlagService
+    private featureFlagService: FeatureFlagService,
+    private waitingRoomService: WaitingRoomService
   ) {
     this.user = this.authService.getCurrentUser();
   }
@@ -345,14 +346,8 @@ export class ReservationFlowComponent implements OnInit, OnDestroy {
       });
       // Handle waiting room redirect
       if (error?.waitingRoom && this.cartItem) {
-        const params = new URLSearchParams({
-          collectionId: this.cartItem.collectionId,
-          activityType: this.cartItem.activityType,
-          activityId: this.cartItem.activityId,
-          startDate: this.cartItem.startDate,
-          returnUrl: '/checkout',
-        });
-        window.location.href = new URL(`waitingroom.html?${params.toString()}`, document.baseURI).toString();
+        const { collectionId, activityType, activityId, startDate } = this.cartItem;
+        window.location.href = this.waitingRoomService.buildWaitingRoomUrl(collectionId, activityType, activityId, startDate, '/checkout');
         return;
       }
       // Busy, not failed: the hold is kept, so an immediate retry is the right advice.

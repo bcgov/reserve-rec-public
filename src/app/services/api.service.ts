@@ -3,7 +3,7 @@ import { inject, Injectable, OnDestroy } from '@angular/core';
 import { Subscription, merge, of, fromEvent, map, throwError, catchError, from, switchMap } from 'rxjs';
 import { ConfigService } from './config.service';
 import { AuthService } from './auth.service';
-import { ServerTimeService } from './server-time.service';
+import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 
 
 @Injectable({

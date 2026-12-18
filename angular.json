@@ -43,9 +43,12 @@
               },
               "src/assets",
               "src/env.js",
-              "src/waitingroom.html",
-              "src/waitingroom.css",
-              "src/waitingroom.js",
+              "src/waitingroom-config.js",
+              {
+                "glob": "*",
+                "input": "node_modules/@digitalspace/reserve-rec-shared/waiting-room/assets",
+                "output": "/"
+              },
               {
                 "glob": "bootstrap-theme.min.css",
                 "input": "node_modules/@digitalspace/bcparks-bootstrap-theme/dist/css",

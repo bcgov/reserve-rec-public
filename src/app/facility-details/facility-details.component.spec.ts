@@ -15,12 +15,13 @@ class MockSearchMapComponent {
 }
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { ConfigService } from '../services/config.service';
+import { provideDayUseWaitingRoom } from '../services/waiting-room-host';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideToastr } from 'ngx-toastr';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { Title } from '@angular/platform-browser';
-import { ServerTimeService } from '../services/server-time.service';
+import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { DateTime } from 'luxon';
@@ -39,6 +40,7 @@ describe('FacilityDetailsComponent', () => {
     await TestBed.configureTestingModule({
       imports: [FacilityDetailsComponent],
       providers: [
+        provideDayUseWaitingRoom(),
         ConfigService,
         provideRouter([{ path: 'facility/:orcs/:facilityType/:identifier', component: FacilityDetailsComponent }]),
         provideHttpClient(),
@@ -133,6 +135,7 @@ describe('FacilityDetailsComponent', () => {
     TestBed.configureTestingModule({
       imports: [FacilityDetailsComponent],
       providers: [
+        provideDayUseWaitingRoom(),
         ConfigService,
         provideRouter([]),
         provideHttpClient(),
@@ -162,6 +165,7 @@ describe('FacilityDetailsComponent', () => {
     TestBed.configureTestingModule({
       imports: [FacilityDetailsComponent],
       providers: [
+        provideDayUseWaitingRoom(),
         ConfigService,
         provideRouter([]),
         provideHttpClient(),

@@ -1,6 +1,7 @@
+import { TestBed } from '@angular/core/testing';
 import { CartTimerComponent } from './cart-timer.component';
 import { CartService } from '../../services/cart.service';
-import { ServerTimeService } from '../../services/server-time.service';
+import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 
 describe('CartTimerComponent', () => {
   it('displays the remaining time without owning expiry handling', () => {
@@ -10,7 +11,7 @@ describe('CartTimerComponent', () => {
       items: () => [{ sessionExpiry: now + 90_000 }], // 1m30s in the future
       getCartTimerIsActive: () => true,
     };
-    const component = new CartTimerComponent(cartService as CartService, new ServerTimeService());
+    const component = new CartTimerComponent(cartService as CartService, TestBed.inject(ServerTimeService));
 
     component.ngOnInit();
 
@@ -24,7 +25,7 @@ describe('CartTimerComponent', () => {
       items: () => [],
       getCartTimerIsActive: () => true,
     };
-    const component = new CartTimerComponent(cartService as CartService, new ServerTimeService());
+    const component = new CartTimerComponent(cartService as CartService, TestBed.inject(ServerTimeService));
 
     component.ngOnInit();
 
@@ -38,7 +39,7 @@ describe('CartTimerComponent', () => {
       items: () => [{ sessionExpiry: Number.NaN }],
       getCartTimerIsActive: () => true,
     };
-    const component = new CartTimerComponent(cartService as CartService, new ServerTimeService());
+    const component = new CartTimerComponent(cartService as CartService, TestBed.inject(ServerTimeService));
 
     component.ngOnInit();
 
@@ -49,7 +50,7 @@ describe('CartTimerComponent', () => {
 
   it('counts down on server time when the device clock is fast', () => {
     const serverNow = 1_800_000_000_000;
-    const serverTime = new ServerTimeService();
+    const serverTime = TestBed.inject(ServerTimeService);
     spyOn(Date, 'now').and.returnValue(serverNow + 15 * 60_000);
     serverTime.record({ serverTime: serverNow });
     const cartService = {

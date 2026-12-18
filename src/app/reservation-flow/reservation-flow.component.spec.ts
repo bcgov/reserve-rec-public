@@ -8,6 +8,7 @@ import { AuthService } from '../services/auth.service';
 import { BookingService } from '../services/booking.service';
 import { FeatureFlagService } from '../services/feature-flag.service';
 import { StepperService } from './services/stepper.service';
+import { WaitingRoomService } from '@digitalspace/reserve-rec-shared/waiting-room';
 
 describe('ReservationFlowComponent', () => {
   const createCartItem = (): CartItem => ({
@@ -67,7 +68,8 @@ describe('ReservationFlowComponent', () => {
       cartService as unknown as CartService,
       authService as unknown as AuthService,
       bookingService,
-      featureFlagService as unknown as FeatureFlagService
+      featureFlagService as unknown as FeatureFlagService,
+      jasmine.createSpyObj<WaitingRoomService>('WaitingRoomService', ['buildWaitingRoomUrl'])
     );
     component.cartItems = [item];
     const redirect = spyOn(component as any, 'redirectToConfirmation');

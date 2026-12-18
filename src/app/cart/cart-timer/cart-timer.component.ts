@@ -1,7 +1,7 @@
 import { NgClass } from '@angular/common';
 import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { CartService } from '../../services/cart.service';
-import { ServerTimeService } from '../../services/server-time.service';
+import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 
 @Component({
   selector: 'app-cart-timer',

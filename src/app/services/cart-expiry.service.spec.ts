@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { CartExpiryService } from './cart-expiry.service';
 import { CartItem, CartService } from './cart.service';
-import { ServerTimeService } from './server-time.service';
+import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { ConfirmationModalComponent } from '../shared/components/confirmation-modal/confirmation-modal.component';
 
 describe('CartExpiryService', () => {

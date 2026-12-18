@@ -3,7 +3,7 @@ import { UserGuard } from './guards/user.guard';
 import { LoginGuard } from './guards/login.guard';
 import { UserResolver } from './resolvers/user.resolver';
 import { CheckoutGuard } from './guards/checkout.guard';
-import { WaitingRoomGuard } from './guards/waiting-room.guard';
+import { WaitingRoomGuard } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { FacilityResolver } from './resolvers/facility.resolver';
 import { DEFAULT_PAGE_TITLE } from './page-title.strategy';
 import { migrateGuard } from './guards/migrate.guard';

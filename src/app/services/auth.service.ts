@@ -9,7 +9,6 @@ import { LoadingService } from './loading.service';
 import { Constants } from '../constants';
 import { ToastService, ToastTypes } from './toast.service';
 import { FeatureFlagService } from './feature-flag.service';
-import { WaitingRoomService } from './waiting-room.service';
 import { MIGRATION_CONFIRMED_KEY, MIGRATION_FINALIZING_KEY, confirmedMigrationId } from '../migrate/migration.utils';
 import { ServerTimeService, WaitingRoomService } from '@digitalspace/reserve-rec-shared/waiting-room';
 

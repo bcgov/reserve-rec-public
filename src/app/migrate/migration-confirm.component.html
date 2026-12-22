@@ -1,6 +1,6 @@
 <main class="container py-5">
   <h1 class="text-primary mb-4 pb-2">BC Services Card account transfer</h1>
-  <app-step-indicator [steps]="steps" [currentStep]="2"></app-step-indicator>
+  <app-step-indicator [steps]="steps" [currentStep]="view() === 'ready' ? 3 : 2"></app-step-indicator>
 
   <div class="row justify-content-center">
     <div class="col-12 col-lg-7 mt-3">
@@ -56,7 +56,7 @@
               <hr class="my-4">
               <div class="d-flex flex-column-reverse flex-sm-row gap-3">
                 <button class="btn btn-outline-primary fw-bold py-2 px-5" type="button" (click)="onCancel()">Cancel</button>
-                <button class="btn btn-primary fw-bold py-2 px-4" type="button" (click)="confirmMigration()">Start transfer</button>
+                <button class="btn btn-primary fw-bold py-2 px-4" type="button" (click)="confirmMigration(true)">Start transfer</button>
               </div>
             </div>
           </section>
@@ -79,7 +79,7 @@
           </section>
         }
         @case ('ready') {
-          <div class="alert alert-success border border-success px-4 py-3 mb-4 text-dark" role="status">
+          <div class="alert alert-success border border-success px-4 py-3 mb-4 text-dark" role="status" tabindex="-1" data-view-focus>
             <div class="d-flex">
               <div class="me-2 flex-shrink-0">
                 <i class="fa-regular fa-circle-check text-success" aria-hidden="true"></i>
@@ -96,21 +96,26 @@
               <p class="mb-0">Your account information and booking records have been successfully transferred.</p>
               <hr class="my-4">
               <p class="fw-bold mb-4">To finish the account transfer, please log into your BC Services Card account:</p>
-              <button class="btn btn-primary fw-bold login-choice-button py-2 px-3" type="button" (click)="onFinalizeWithBcsc()">
-                Log in with BC Services Card account <i class="fa-regular fa-arrow-up-right-from-square ms-2" aria-hidden="true"></i>
-              </button>
+              <div class="d-flex flex-column-reverse flex-sm-row gap-3">
+                <button class="btn btn-outline-primary fw-bold py-2 px-4" type="button" (click)="onCancel()">Back to home</button>
+                <button class="btn btn-primary fw-bold login-choice-button py-2 px-3" type="button" (click)="onFinalizeWithBcsc()">
+                  Log in with BC Services Card account <i class="fa-regular fa-arrow-up-right-from-square ms-2" aria-hidden="true"></i>
+                </button>
+              </div>
             </div>
           </section>
         }
         @case ('error') {
-          <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
-          @if (canRetry()) {
-            <div class="mb-3">
-            <button class="btn btn-primary fw-bold login-choice-button py-2 px-3" type="button" (click)="onFinalizeWithBcsc()">
+          <div class="alert alert-danger" role="alert" tabindex="-1" data-view-focus>{{ errorMessage() }}</div>
+          <div class="d-flex flex-column-reverse flex-sm-row flex-wrap gap-3">
+            <button class="btn btn-outline-primary fw-bold py-2 px-4" type="button" (click)="onCancel()">Back to home</button>
+            @if (canRetry()) {
+              <button class="btn btn-outline-primary fw-bold py-2 px-4" type="button" (click)="retry()">Try again</button>
+            }
+            <button class="btn btn-primary fw-bold login-choice-button py-2 px-3" type="button" (click)="onRestartWithBcsc()">
               Log in with BC Services Card account <i class="fa-regular fa-arrow-up-right-from-square ms-2" aria-hidden="true"></i>
             </button>
-            </div>
-          }
+          </div>
         }
       }
     </div>

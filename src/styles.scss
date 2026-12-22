@@ -47,6 +47,17 @@ body.booking-cancel-action-mode app-footer {
   display: none !important;
 }
 
+// Inline text links: design link colour, primary on hover and click.
+// Links with a class (buttons, nav, cards) keep their own styles.
+a:not([class]) {
+  color: var(--rr-light-blue);
+
+  &:hover,
+  &:active {
+    color: var(--rr-primary-dark);
+  }
+}
+
 // Custom booking card header background
 .bg-booking-header {
   background-color: #F2F2F2 !important;

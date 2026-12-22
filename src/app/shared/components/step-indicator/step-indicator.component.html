@@ -1,0 +1,30 @@
+<nav class="mb-4" aria-label="Progress">
+  <!-- Same layout as the checkout progress indicator: titles hide on mobile unless active -->
+  <ol class="nav nav-pills d-flex flex-row flex-nowrap overflow-hidden justify-content-center list-unstyled mb-0">
+    @for (step of steps; track step; let i = $index) {
+      <li
+        class="nav-link position-relative bg-transparent rounded-0 px-0 py-3 flex-md-fill"
+        [class.active]="i === currentStep"
+        [class.completed]="i < currentStep"
+        [class.flex-grow-1]="i === currentStep"
+        [attr.aria-current]="i === currentStep ? 'step' : null"
+      >
+        <div
+          class="d-flex align-items-center justify-content-start gap-2 px-2 fw-semibold"
+          [class.text-success]="i < currentStep"
+          [class.text-primary]="i === currentStep"
+        >
+          @if (i < currentStep) {
+            <i class="fa-regular fa-circle-check fs-5" aria-hidden="true"></i>
+            <span class="visually-hidden">Completed:</span>
+          } @else {
+            <span class="fw-bold">{{ i + 1 }}.</span>
+          }
+          <!-- Mobile shows only the active title. The other titles stay in the screen-reader copy (WCAG 1.3.1). -->
+          <span class="text-truncate d-md-inline" [class.d-none]="i !== currentStep" aria-hidden="true">{{ step }}</span>
+          <span class="visually-hidden">{{ step }}</span>
+        </div>
+      </li>
+    }
+  </ol>
+</nav>

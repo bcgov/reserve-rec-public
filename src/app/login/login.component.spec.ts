@@ -94,6 +94,13 @@ describe('LoginComponent', () => {
       expect(content.textContent).toContain('BC Parks account you want to migrate');
     });
 
+    it('opens the password reset form from the account transfer page', () => {
+      render({ reason: 'migration', view: 'forgotPassword' });
+
+      expect(component.showAmplifyAuth).toBe(true);
+      expect(component.initialState).toBe('forgotPassword');
+    });
+
     it('is shown as an alert with ?bcsc=retry', () => {
       const alert = render({ bcsc: 'retry' }).querySelector('[role="alert"]');
 

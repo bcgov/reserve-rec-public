@@ -12,6 +12,7 @@ import { LoadingService } from './loading.service';
 import { Constants } from '../constants';
 import { FeatureFlagService } from './feature-flag.service';
 import { ToastService, ToastTypes } from './toast.service';
+import { MIGRATION_CONFIRMED_KEY, MIGRATION_FINALIZING_KEY } from '../migrate/migration.utils';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -60,11 +61,7 @@ describe('AuthService', () => {
     });
 
     expect(navigate).toHaveBeenCalledWith(['/migrate'], { state: { migrateId } });
-    expect(addToast).toHaveBeenCalledWith(
-      'A BC Parks account with this email address already exists.',
-      'Login failed',
-      ToastTypes.WARNING,
-    );
+    expect(addToast).not.toHaveBeenCalled();
     expect(logError).toHaveBeenCalledWith(jasmine.any(String));
     expect(JSON.stringify(logError.calls.allArgs())).not.toContain(migrateId);
   });
@@ -91,7 +88,7 @@ describe('AuthService', () => {
     });
 
     expect(navigate).toHaveBeenCalledWith(['/migrate'], { state: { migrateId } });
-    expect(addToast).toHaveBeenCalledWith('', 'Login failed', ToastTypes.WARNING);
+    expect(addToast).not.toHaveBeenCalled();
   });
 
   it('shows a warning toast for a duplicate account without a migration ID', async () => {
@@ -146,6 +143,71 @@ describe('AuthService', () => {
       ToastTypes.ERROR,
     );
     expect(navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('forgets the migration finalize mark when the BCSC sign-in fails', async () => {
+    let authListener: (capsule: any) => Promise<void>;
+    spyOn(Hub, 'listen').and.callFake(((_channel: string, listener: any) => {
+      authListener = listener;
+      return () => undefined;
+    }) as any);
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    spyOn(TestBed.inject(ToastService), 'addMessage');
+    spyOn(TestBed.inject(FeatureFlagService), 'isEnabled').and.returnValue(true);
+    sessionStorage.setItem(MIGRATION_FINALIZING_KEY, 'true');
+
+    await (service as any).listenToAuthEvents();
+    await authListener({
+      payload: {
+        event: 'signInWithRedirect_failure',
+        data: { error: 'OAuthSignInException: PostConfirmation failed with error migration failed' },
+      },
+    });
+
+    expect(sessionStorage.getItem(MIGRATION_FINALIZING_KEY)).toBeNull();
+  });
+
+  describe('navigateAfterSignIn', () => {
+    const migrateId = '4e707c5a-68f1-4728-b09e-2b5b691b86e6';
+    let router: Router;
+    beforeEach(() => {
+      router = TestBed.inject(Router);
+      spyOn(router, 'navigate').and.resolveTo(true);
+      spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      sessionStorage.removeItem('returnUrl');
+      sessionStorage.removeItem(MIGRATION_CONFIRMED_KEY);
+    });
+    afterEach(() => {
+      sessionStorage.removeItem('returnUrl');
+      sessionStorage.removeItem(MIGRATION_CONFIRMED_KEY);
+    });
+
+    it('sends a BC Parks user with a confirmed transfer to Step 4 instead of the saved page', async () => {
+      sessionStorage.setItem('returnUrl', '/checkout');
+
+      await service.navigateAfterSignIn({ 'custom:migrationPending': 'confirmed', 'custom:migrationId': migrateId });
+
+      expect(router.navigate).toHaveBeenCalledWith(['/migration-confirm']);
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(MIGRATION_CONFIRMED_KEY)).toBe(migrateId);
+      expect(sessionStorage.getItem('returnUrl')).toBeNull();
+    });
+
+    it('sends a user with a migration still waiting for its email to the saved page', async () => {
+      sessionStorage.setItem('returnUrl', '/checkout');
+
+      await service.navigateAfterSignIn({ 'custom:migrationPending': 'true', 'custom:migrationId': migrateId });
+
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/checkout');
+      expect(sessionStorage.getItem(MIGRATION_CONFIRMED_KEY)).toBeNull();
+    });
+
+    it('sends a user with nothing saved home', async () => {
+      await service.navigateAfterSignIn({ 'custom:migrationPending': 'false', 'custom:migrationId': 'none' });
+
+      expect(router.navigate).toHaveBeenCalledWith(['/']);
+      expect(sessionStorage.getItem('returnUrl')).toBeNull();
+    });
   });
 
   // Without this the login page sat empty with no way forward (#989).

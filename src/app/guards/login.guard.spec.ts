@@ -113,5 +113,36 @@ describe('LoginGuard', () => {
 
       expect(sessionStorage.getItem('returnUrl')).toBeNull();
     });
+
+    // "Continue using Email and password" goes to /login. Returning to /migrate would send
+    // the confirmation email when the user only wants to keep their account.
+    it('does not return to the transfer page after a plain Log in', async () => {
+      const { guard, router } = setup(false);
+      sessionStorage.setItem('returnUrl', '/facility/bcparks_7/structure/1');
+      spyOnProperty(router, 'url').and.returnValue('/migrate');
+
+      await guard.canActivate({ queryParamMap: convertToParamMap({}) } as ActivatedRouteSnapshot);
+
+      expect(sessionStorage.getItem('returnUrl')).toBeNull();
+    });
+
+    it('does not return to the emailed confirmation link after a plain Log in', async () => {
+      const { guard, router } = setup(false);
+      spyOnProperty(router, 'url').and.returnValue('/migration-confirm#migrateId=x&token=y');
+
+      await guard.canActivate();
+
+      expect(sessionStorage.getItem('returnUrl')).toBeNull();
+    });
+
+    it('returns to the transfer page when the transfer sent the user to log in', async () => {
+      const { guard, router } = setup(false);
+      spyOnProperty(router, 'url').and.returnValue('/migrate');
+      const route = { queryParamMap: convertToParamMap({ reason: 'migration', view: 'forgotPassword' }) } as ActivatedRouteSnapshot;
+
+      await guard.canActivate(route);
+
+      expect(sessionStorage.getItem('returnUrl')).toBe('/migrate');
+    });
   });
 });

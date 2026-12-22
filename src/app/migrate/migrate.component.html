@@ -1,65 +1,126 @@
 <main class="container py-5">
-  <div class="row justify-content-center">
-    <section class="col-12 col-lg-8 col-xl-7" aria-labelledby="migration-title">
-      <div class="card border shadow-sm">
-        <div class="card-body p-4 p-md-5">
-          <h1 class="h3 text-primary mb-4" id="migration-title">
-            Transfer your account to BC Services Card
-          </h1>
-
-          <div class="row align-items-center justify-content-center g-2 g-sm-3 mt-3 mb-5" role="group"
-            aria-label="BC Parks account will move to BC Services Card account">
-            <div class="col-5">
-              <div class="h-100 d-flex flex-column justify-content-center align-items-center gap-2 rounded border bg-light p-3 text-center">
-                <span class="rounded-circle bg-success-subtle p-3 text-success" aria-hidden="true" style="width: 30%">
-                  <i class="bi bi-tree-fill fs-4"></i>
-                </span>
-                <span class="fw-bold">BC Parks account</span>
-              </div>
+  @if (step() === 'choice') {
+    <div class="row justify-content-center">
+      <div class="col-12 col-lg-7 mt-3">
+        <div class="alert alert-warning border border-warning px-4 py-3 mb-4" role="status">
+          <div class="d-flex">
+            <div class="me-2 flex-shrink-0">
+              <i class="fa-sharp fa-regular fa-triangle-exclamation text-warning" aria-hidden="true"></i>
             </div>
-
-            <div class="col-auto">
-              <i class="fa-solid fa-arrow-right fa-2x"></i>
+            <div class="text-dark">
+              <p class="fw-bold mb-1" style="size: 16px">
+                We found an existing Email and password account associated with the email address on your BC Services
+                card account.
+              </p>
+              <p class="small mb-0">
+                If you believe this is an error, please contact: <a href="mailto:parkinfo@gov.bc.ca">parkinfo&#64;gov.bc.ca</a>
+              </p>
             </div>
-
-            <div class="col-5">
-              <div class="h-100 d-flex flex-column justify-content-center align-items-center gap-2 rounded border bg-light p-3 text-center">
-                <span class="rounded-circle bg-primary-subtle p-3 text-primary" aria-hidden="true" style="width: 30%">
-                  <i class="bi bi-person-vcard-fill fs-4"></i>
-                </span>
-                <span class="fw-bold">BC Services Card account</span>
-              </div>
-            </div>
-          </div>
-
-          <p class="mb-4 fw-bold">
-            We found an existing BC Parks account with this email address.
-          </p>
-          <p class="mb-3">
-            To continue, sign in to your existing BC Parks account. We will email you a link to confirm
-            the transfer of your active bookings to your BC Services Card (BCSC) account.
-          </p>
-          <p class="mb-3">
-            <span class="fw-bold">After you confirm by email:</span> You will be signed out of BC Parks.
-            Sign in with BCSC to transfer your bookings and close your old BC Parks account.
-          </p>
-          <p class="mb-5">
-            <span class="fw-bold">If you cancel:</span> Nothing will change. You can continue 
-            using your BC Parks account as before. You will see this prompt again if you try signing in
-            with BCSC in the future.
-          </p>
-
-          <div class="d-flex flex-column-reverse flex-sm-row justify-content-sm-end gap-3 mt-4">
-            <button class="btn btn-outline-primary flex-fill flex-sm-grow-0" type="button" (click)="onCancel()">Cancel</button>
-            <button
-              class="btn btn-primary login-choice-button"
-              [disabled]="!migrateId"
-              (click)="onLoginToBcparks()">
-              Sign in to BC Parks <i class="fas fa-arrow-up-right-from-square ms-2"></i>
-            </button>
           </div>
         </div>
+
+        <section class="card bg-booking-header shadow-sm" aria-labelledby="migrate-title">
+          <div class="card-body p-4">
+            <h1 class="h3 text-primary text-center mb-0" id="migrate-title">BC Services Card account transfer</h1>
+            <hr class="section-underline mx-auto">
+            <p>The email address on your BC Services Card account matches an existing Email and password account.</p>
+            <p class="fw-bold">
+              If you wish to continue using your BC Services Card account, you’ll need to transfer your account
+              information and booking history.
+            </p>
+            <p>
+              If you choose to continue using your Email and password account, you can return to this page at any time
+              by logging back in with your BC Services Card account.
+            </p>
+            <hr class="my-4">
+            <p class="mb-4">Please choose how you would like to continue:</p>
+            <div class="d-flex flex-column-reverse flex-sm-row gap-3">
+              <button class="btn btn-outline-primary fw-bold flex-fill p-2" type="button" (click)="onContinueWithEmail()">
+                Continue using Email and password
+              </button>
+              <button class="btn btn-primary fw-bold flex-fill" type="button" [disabled]="!migrateId" (click)="onStartTransfer()">
+                Transfer to BC Services Card account
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
-    </section>
-  </div>
+    </div>
+  } @else {
+    <h1 class="text-primary mb-4 pb-2">BC Services Card account transfer</h1>
+    <app-step-indicator [steps]="steps" [currentStep]="step() === 'verify' ? 0 : 1"></app-step-indicator>
+
+    <div class="row justify-content-center">
+      <div class="col-12 col-lg-7 mt-3">
+        @if (step() === 'verify') {
+          <section class="card booking-card" aria-labelledby="verify-title">
+            <div class="card-header bg-booking-header p-3 px-sm-4">
+              <h2 class="fs-6 mb-0 py-3 fw-semibold" id="verify-title" tabindex="-1" data-view-focus>Verify your account</h2>
+            </div>
+            <div class="card-body px-3 px-sm-4 py-4">
+              <p class="fw-bold">To continue, sign in to your existing Email and password account.</p>
+              <p class="mb-0">
+                This helps us confirm that you have access to both accounts before transferring your information.
+              </p>
+              <hr class="my-4">
+              @if (signInError()) {
+                <div class="alert alert-danger" id="migrate-sign-in-error" role="alert">{{ signInError() }}</div>
+              }
+              <form [formGroup]="signInForm" (ngSubmit)="onSignIn()" novalidate>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-6">
+                    <label class="form-label small" for="migrate-email">Email</label>
+                    <input
+                      class="form-control"
+                      id="migrate-email"
+                      type="email"
+                      autocomplete="username"
+                      formControlName="email"
+                      required
+                      [attr.aria-invalid]="signInForm.controls.email.touched && signInForm.controls.email.invalid"
+                      [attr.aria-describedby]="signInError() ? 'migrate-sign-in-error' : null"
+                      [class.is-invalid]="signInForm.controls.email.touched && signInForm.controls.email.invalid">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small" for="migrate-password">Password</label>
+                    <input
+                      class="form-control"
+                      id="migrate-password"
+                      type="password"
+                      autocomplete="current-password"
+                      formControlName="password"
+                      required
+                      [attr.aria-invalid]="signInForm.controls.password.touched && signInForm.controls.password.invalid"
+                      [attr.aria-describedby]="signInError() ? 'migrate-sign-in-error' : null"
+                      [class.is-invalid]="signInForm.controls.password.touched && signInForm.controls.password.invalid">
+                  </div>
+                </div>
+                <button class="btn btn-primary fw-bold py-2 px-3" type="submit" [disabled]="signingIn()">Sign in</button>
+              </form>
+              <a class="d-inline-block mt-4" routerLink="/login" [queryParams]="{ reason: 'migration', view: 'forgotPassword' }">
+                Forgot your password?
+              </a>
+            </div>
+          </section>
+        } @else {
+          <section class="card booking-card" aria-labelledby="email-title">
+            <div class="card-header bg-booking-header p-3 px-sm-4">
+              <h2 class="fs-6 mb-0 py-3 fw-semibold" id="email-title" tabindex="-1" data-view-focus>Check your email</h2>
+            </div>
+            <div class="card-body px-3 px-sm-4 py-4">
+              <p>We have sent a confirmation to your email address.</p>
+              <p class="fw-bold mb-0">Select the link in the email to continue your account transfer.</p>
+              <hr class="my-4">
+              @if (emailError()) {
+                <div class="alert alert-danger" role="alert">{{ emailError() }}</div>
+              }
+              <button class="btn btn-outline-primary fw-bold py-2 px-3" type="button" [disabled]="emailSending()" (click)="sendEmail()">
+                Resend email
+              </button>
+            </div>
+          </section>
+        }
+      </div>
+    </div>
+  }
 </main>

@@ -2,7 +2,7 @@ import { Injectable, Injector, signal } from '@angular/core';
 import { Amplify } from "aws-amplify";
 import { ConfigService } from './config.service';
 import { Hub, I18n } from 'aws-amplify/utils';
-import { fetchAuthSession, signOut, signInWithRedirect, fetchUserAttributes, sendUserAttributeVerificationCode, updateUserAttributes, confirmUserAttribute } from 'aws-amplify/auth';
+import { fetchAuthSession, signIn, signOut, signInWithRedirect, fetchUserAttributes, sendUserAttributeVerificationCode, updateUserAttributes, confirmUserAttribute } from 'aws-amplify/auth';
 import { LoggerService } from './logger.service';
 import { Router } from '@angular/router';
 import { LoadingService } from './loading.service';
@@ -10,6 +10,7 @@ import { Constants } from '../constants';
 import { ToastService, ToastTypes } from './toast.service';
 import { FeatureFlagService } from './feature-flag.service';
 import { WaitingRoomService } from './waiting-room.service';
+import { MIGRATION_CONFIRMED_KEY, MIGRATION_FINALIZING_KEY, confirmedMigrationId } from '../migrate/migration.utils';
 
 @Injectable({
   providedIn: 'root'
@@ -137,14 +138,20 @@ export class AuthService {
             this.jwtToken = session.credentials.sessionToken;
             await this.setRefresh();
 
-            // Check for returnUrl in sessionStorage (set by guard)
-            const returnUrl = sessionStorage.getItem('returnUrl');
-            if (returnUrl) {
-              sessionStorage.removeItem('returnUrl');
-              await this.router.navigateByUrl(returnUrl);
-            } else {
-              await this.router.navigate(['/']);
+            // The BCSC sign-in after a confirmed migration runs the transfer (PRDT-892).
+            // A failed transfer refuses the sign-in, so reaching here means it finished.
+            if (sessionStorage.getItem(MIGRATION_FINALIZING_KEY)) {
+              sessionStorage.removeItem(MIGRATION_FINALIZING_KEY);
+              if (this.isBcscUser()) {
+                this.toastService.addMessage(
+                  'Success! We have transferred your information to your BC Services Card account.',
+                  '',
+                  ToastTypes.SUCCESS
+                );
+              }
             }
+
+            await this.navigateAfterSignIn(userAttributes);
           } catch (error) {
             // The login page shows nothing once signed in, so don't leave the
             // user there half signed in: sign out and say so (#989).
@@ -176,6 +183,7 @@ export class AuthService {
         }
         case 'signInWithRedirect_failure': {
           this.loggerService.error('Failure while trying to resolve signInWithRedirect API.');
+          sessionStorage.removeItem(MIGRATION_FINALIZING_KEY);
           
           // Decode URI components in case Amplify/Cognito encoded the error URL query parameter
           let errorMessage = payload.data?.error ? `${payload.data?.error}` : Constants.bcscLoginIncompleteMessage;
@@ -194,12 +202,7 @@ export class AuthService {
                 : undefined);
 
             if (migrationId) {
-              this.toastService.addMessage(
-                this.refusalMessage(errorMessage.split('$')[0]),
-                'Login failed',
-                ToastTypes.WARNING
-              );
-
+              // No toast: the transfer page's alert explains the refusal (PRDT-892 design).
               this.router.navigate(['/migrate'], {
                 state: { migrateId: migrationId },
               });
@@ -276,6 +279,29 @@ export class AuthService {
   async logout() {
     await this.signOutAndClear();
     this.router.navigate(['/']);
+  }
+
+  // Where a fresh sign-in lands: Step 4 for a confirmed transfer, else the saved returnUrl, else home.
+  async navigateAfterSignIn(userAttributes: Record<string, unknown>) {
+    const returnUrl = sessionStorage.getItem('returnUrl');
+    sessionStorage.removeItem('returnUrl');
+    // A BC Parks user who already started the transfer must finish it with BCSC (PRDT-892),
+    // so send them to Step 4 instead of where they were going.
+    const confirmedMigration = confirmedMigrationId(userAttributes);
+    if (confirmedMigration) {
+      sessionStorage.setItem(MIGRATION_CONFIRMED_KEY, confirmedMigration);
+      await this.router.navigate(['/migration-confirm']);
+    } else if (returnUrl) {
+      await this.router.navigateByUrl(returnUrl);
+    } else {
+      await this.router.navigate(['/']);
+    }
+  }
+
+  // Email and password sign-in outside the Amplify authenticator (account migration, Step 1).
+  // Success fires the Hub signedIn event, which sets the user.
+  signInWithPassword(username: string, password: string) {
+    return signIn({ username, password });
   }
 
   // Use this to ensure signal gets cleared after a migration confirmation

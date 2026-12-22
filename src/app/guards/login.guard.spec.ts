@@ -16,7 +16,7 @@ describe('LoginGuard', () => {
         checks++;
         user.value = signedInElsewhere ? { sub: 'sub-1' } : null;
       },
-      setRefresh: async () => { refreshes++; },
+      setRefresh: async () => { refreshes++; return true; },
     };
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: AuthService, useValue: authService }],

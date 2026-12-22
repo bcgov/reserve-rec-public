@@ -21,7 +21,7 @@ export class AuthService {
   public redirectValues;
   jwtToken: any;
   private static readonly TOKEN_MIN_LIFE_MS = 60_000;
-  private pendingRefresh: Promise<void> | null = null;
+  private pendingRefresh: Promise<boolean> | null = null;
 
   constructor(
     private configService: ConfigService, 
@@ -133,13 +133,14 @@ export class AuthService {
           this.loadingService.addToFetchList(Constants.dataIds.SIGN_IN);
           try {
             const userAttributes = await fetchUserAttributes(); // Await the user attributes
-            this.updateUser(userAttributes); // Set the resolved user attributes
+            // setRefresh signs out and redirects when it gets no token; stop here so we don't navigate again.
+            if (!(await this.setRefresh())) return;
+            // Set the user only once the API token is ready: pages react to the user by calling
+            // the API (Step 2 sends the confirmation email).
+            this.updateUser(userAttributes);
             this.loggerService.info('User has signed in successfully.');
-            const session = await fetchAuthSession();
-            this.jwtToken = session.credentials.sessionToken;
-            await this.setRefresh();
 
-            // The BCSC sign-in after a confirmed migration runs the transfer (PRDT-892).
+            // The BCSC sign-in after a confirmed migration runs the transfer (account migration).
             // A failed transfer refuses the sign-in, so reaching here means it finished.
             if (sessionStorage.getItem(MIGRATION_FINALIZING_KEY)) {
               sessionStorage.removeItem(MIGRATION_FINALIZING_KEY);
@@ -203,7 +204,7 @@ export class AuthService {
                 : undefined);
 
             if (migrationId) {
-              // No toast: the transfer page's alert explains the refusal (PRDT-892 design).
+              // No toast: the transfer page's alert explains the refusal (account migration design).
               this.router.navigate(['/migrate'], {
                 state: { migrateId: migrationId },
               });
@@ -236,8 +237,9 @@ export class AuthService {
   }
 
 
-  /** Refreshes the session and schedules the next refresh at half the token's remaining life. */
-  async setRefresh(forceRefresh = false) {
+  /** Refreshes the session and schedules the next refresh at half the token's remaining life.
+   *  Resolves false when it got no token and signed the user out. */
+  async setRefresh(forceRefresh = false): Promise<boolean> {
     try {
       this.session.set(await fetchAuthSession({ forceRefresh: forceRefresh }));
       const accessToken = this.session()?.tokens?.accessToken;
@@ -246,17 +248,19 @@ export class AuthService {
         this.loggerService.info('Session expired. Logging out...');
         await this.logout();
         this.router.navigate(['/login']);
-        return;
+        return false;
       }
       this.jwtToken = accessToken.toString();
       const refreshInterval = this.msUntil(accessToken.payload.exp) / 2;
       if (refreshInterval > 0) {
         setTimeout(() => this.setRefresh(true), refreshInterval);
       }
+      return true;
     } catch (error) {
       console.error('Error setting refresh token:', error);
       await this.logout(); // Log out on error
       this.router.navigate(['/login']); // Redirect to login
+      return false;
     }
   }
 
@@ -291,7 +295,7 @@ export class AuthService {
   async navigateAfterSignIn(userAttributes: Record<string, unknown>) {
     const returnUrl = sessionStorage.getItem('returnUrl');
     sessionStorage.removeItem('returnUrl');
-    // A BC Parks user who already started the transfer must finish it with BCSC (PRDT-892),
+    // A BC Parks user who already started the transfer must finish it with BCSC (account migration),
     // so send them to Step 4 instead of where they were going.
     const confirmedMigration = confirmedMigrationId(userAttributes);
     if (confirmedMigration) {

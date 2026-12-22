@@ -61,6 +61,7 @@ describe('ApiService', () => {
     auth.session.set({ tokens: { accessToken: { payload: { exp: Date.now() / 1000 + 10 } } } } as any);
     const refresh = spyOn(auth, 'setRefresh').and.callFake(async () => {
       auth.jwtToken = 'renewed';
+      return true;
     });
 
     const request = await flushGet();

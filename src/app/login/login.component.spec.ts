@@ -45,7 +45,7 @@ describe('LoginComponent', () => {
       const authService = TestBed.inject(AuthService);
       authService.checkIfSignedIn = async () => authService.user.set(signedIn ? { sub: 'sub-1' } : null);
       refreshes = 0;
-      authService.setRefresh = async () => { refreshes++; };
+      authService.setRefresh = async () => { refreshes++; return true; };
       navigations = [];
       TestBed.inject(Router).navigate = async (commands: any[]) => { navigations.push(commands); return true; };
     }

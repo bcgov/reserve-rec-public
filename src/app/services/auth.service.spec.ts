@@ -323,6 +323,64 @@ describe('AuthService', () => {
     });
   });
 
+  // The page that reacts to the user calls the API at once (account migration's Step 2 sends the
+  // confirmation email), so the user must not be set before the API token is ready.
+  describe('finishing a password sign-in', () => {
+    const accessToken = { payload: { exp: Date.now() / 1000 + 3600, sub: 'sub-1' }, toString: () => 'access-token' };
+    let authListener: (capsule: any) => Promise<void>;
+    let router: Router;
+
+    beforeEach(async () => {
+      spyOn(Hub, 'listen').and.callFake(((_channel: string, listener: any) => {
+        authListener = listener;
+        return () => undefined;
+      }) as any);
+      // Simulated Cognito: Amplify gets its tokens here and its GetUser call from fetch.
+      Amplify.configure(
+        { Auth: { Cognito: { userPoolId: 'ca-central-1_test', userPoolClientId: 'client' } } },
+        { Auth: { tokenProvider: { getTokens: async () => ({ accessToken }) } as any } }
+      );
+      spyOn(window, 'fetch').and.callFake(async () => new Response(
+        JSON.stringify({ Username: 'sub-1', UserAttributes: [{ Name: 'sub', Value: 'sub-1' }] }),
+        { status: 200, headers: { 'content-type': 'application/x-amz-json-1.1' } }
+      ));
+      router = TestBed.inject(Router);
+      spyOn(router, 'navigate').and.resolveTo(true);
+      spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      sessionStorage.setItem('returnUrl', '/migrate');
+      await (service as any).listenToAuthEvents();
+    });
+    afterEach(() => {
+      sessionStorage.removeItem('returnUrl');
+      Amplify.configure({}, {});
+    });
+
+    it('sets the user only once an API request would carry the token', async () => {
+      const tokensWhenUserSet: Promise<string | null>[] = [];
+      spyOn(service, 'updateUser').and.callFake((user: any) => {
+        tokensWhenUserSet.push(service.getFreshToken());
+        service.user.set(user);
+      });
+
+      await authListener({ payload: { event: 'signedIn' } });
+
+      expect(service.user()).toEqual(jasmine.objectContaining({ sub: 'sub-1' }));
+      expect(await Promise.all(tokensWhenUserSet)).toEqual(['access-token']);
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/migrate');
+    });
+
+    it('neither sets the user nor navigates again when the session setup signed the user out', async () => {
+      spyOn(service, 'setRefresh').and.resolveTo(false);
+      const updateUser = spyOn(service, 'updateUser');
+
+      await authListener({ payload: { event: 'signedIn' } });
+
+      expect(updateUser).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(TestBed.inject(LoadingService).isLoading()).toBeFalse();
+    });
+  });
+
   describe('getFreshToken', () => {
     const sessionWithExp = (secondsLeft: number) => ({
       tokens: { accessToken: { payload: { exp: Date.now() / 1000 + secondsLeft } } }
@@ -349,6 +407,7 @@ describe('AuthService', () => {
       service.session.set(sessionWithExp(30) as any);
       const refresh = spyOn(service, 'setRefresh').and.callFake(async () => {
         service.jwtToken = 'renewed';
+        return true;
       });
 
       expect(await service.getFreshToken()).toBe('renewed');
@@ -360,6 +419,7 @@ describe('AuthService', () => {
       service.session.set(sessionWithExp(-5) as any);
       spyOn(service, 'setRefresh').and.callFake(async () => {
         service.jwtToken = null;
+        return false;
       });
 
       expect(await service.getFreshToken()).toBeNull();
@@ -370,6 +430,7 @@ describe('AuthService', () => {
       service.session.set(sessionWithExp(0) as any);
       const refresh = spyOn(service, 'setRefresh').and.callFake(async () => {
         service.jwtToken = 'renewed';
+        return true;
       });
 
       await Promise.all([service.getFreshToken(), service.getFreshToken()]);

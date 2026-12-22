@@ -30,7 +30,7 @@
     "@aws-sdk/client-ssm": "^3.1176.0",
     "@digitalspace/bcparks-bootstrap-theme": "^1.4.6",
     "@digitalspace/ngds-forms": "^0.0.137",
-    "@digitalspace/reserve-rec-shared": "^1.0.1",
+    "@digitalspace/reserve-rec-shared": "^1.0.2",
     "@popperjs/core": "^2.11.8",
     "@types/bootstrap": "^5.2.10",
     "@types/geojson": "^7946.0.14",

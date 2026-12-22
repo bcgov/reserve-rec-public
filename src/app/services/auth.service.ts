@@ -11,6 +11,7 @@ import { ToastService, ToastTypes } from './toast.service';
 import { FeatureFlagService } from './feature-flag.service';
 import { WaitingRoomService } from './waiting-room.service';
 import { MIGRATION_CONFIRMED_KEY, MIGRATION_FINALIZING_KEY, confirmedMigrationId } from '../migrate/migration.utils';
+import { ServerTimeService, WaitingRoomService } from '@digitalspace/reserve-rec-shared/waiting-room';
 
 @Injectable({
   providedIn: 'root'
@@ -29,6 +30,7 @@ export class AuthService {
     private router: Router, 
     private loadingService: LoadingService,
     private toastService: ToastService,
+    private serverTime: ServerTimeService,
     private injector: Injector)
     {}
     
@@ -248,7 +250,7 @@ export class AuthService {
         return;
       }
       this.jwtToken = accessToken.toString();
-      const refreshInterval = ((accessToken.payload.exp * 1000) - Date.now()) / 2;
+      const refreshInterval = this.msUntil(accessToken.payload.exp) / 2;
       if (refreshInterval > 0) {
         setTimeout(() => this.setRefresh(true), refreshInterval);
       }
@@ -259,6 +261,11 @@ export class AuthService {
     }
   }
 
+  // Measured on server time: a fast device clock makes every token look expired and loops refreshes.
+  private msUntil(expSeconds: number): number {
+    return expSeconds * 1000 - this.serverTime.now().toMillis();
+  }
+
   /** Access token with at least TOKEN_MIN_LIFE_MS left (background tabs throttle the scheduled
    *  refresh); null when signed out or the refresh logged the user out. */
   async getFreshToken(): Promise<string | null> {
@@ -266,7 +273,7 @@ export class AuthService {
       return null;
     }
     const exp = this.session()?.tokens?.accessToken?.payload?.exp;
-    if (exp && exp * 1000 - Date.now() > AuthService.TOKEN_MIN_LIFE_MS) {
+    if (exp && this.msUntil(exp) > AuthService.TOKEN_MIN_LIFE_MS) {
       return this.jwtToken;
     }
     // Share one refresh between concurrent requests

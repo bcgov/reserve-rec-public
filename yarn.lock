@@ -2041,6 +2041,13 @@
   dependencies:
     tslib "^2.3.0"
 
+"@digitalspace/reserve-rec-shared@^1.0.1":
+  version "1.0.1"
+  resolved "https://registry.yarnpkg.com/@digitalspace/reserve-rec-shared/-/reserve-rec-shared-1.0.1.tgz#61dce90fc0c153039a4d0d1f0391d5e7515eea38"
+  integrity sha512-jzfKhdLWJjNQexJ5sPJC8BY0oAJQfQ99itrStkYiOXzOcBQqkkkrAVGD27DTZimcLyHVCR9IRxVUXpy/50M6fg==
+  dependencies:
+    tslib "^2.3.0"
+
 "@discoveryjs/json-ext@0.6.3":
   version "0.6.3"
   resolved "https://registry.yarnpkg.com/@discoveryjs/json-ext/-/json-ext-0.6.3.tgz#f13c7c205915eb91ae54c557f5e92bddd8be0e83"

@@ -51,7 +51,10 @@ a {
     text-decoration: none;
 }
 
-a:hover {
+// Stay white on the dark footer; the global inline link hover colour would hide them.
+a:hover,
+a:active {
+    color: white;
     text-decoration: underline;
 }
 

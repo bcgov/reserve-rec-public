@@ -11,7 +11,7 @@ import { PartyDetailsComponent } from '../party-details/party-details.component'
 import { DateTime } from 'luxon';
 import { CartService, CartItem, holdReleaseNotes } from '../services/cart.service';
 import { ToastService, ToastTypes } from '../services/toast.service';
-import { WaitingRoomService } from '../services/waiting-room.service';
+import { WaitingRoomService } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { Subscription } from 'rxjs';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { ConfirmationModalComponent } from '../shared/components/confirmation-modal/confirmation-modal.component';

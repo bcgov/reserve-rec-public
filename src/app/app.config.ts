@@ -7,7 +7,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { ApiService } from './services/api.service';
 import { AuthService } from './services/auth.service';
 import { FeatureFlagService } from './services/feature-flag.service';
-import { WaitingRoomService } from './services/waiting-room.service';
+import { WaitingRoomService } from '@digitalspace/reserve-rec-shared/waiting-room';
+import { provideDayUseWaitingRoom } from './services/waiting-room-host';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideToastr } from 'ngx-toastr';
 import { PageTitleStrategy } from './page-title.strategy';
@@ -37,6 +38,7 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAnimations(),
     provideToastr(), // Toastr providers
+    provideDayUseWaitingRoom(),
     ConfigService,
   ]
 };

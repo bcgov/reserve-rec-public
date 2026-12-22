@@ -1,6 +1,7 @@
 import { NgClass } from '@angular/common';
 import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { CartService } from '../../services/cart.service';
+import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 
 @Component({
   selector: 'app-cart-timer',
@@ -18,7 +19,7 @@ export class CartTimerComponent implements OnInit, OnDestroy {
 
   private tickInterval;
 
-  constructor(private cartService: CartService) {}
+  constructor(private cartService: CartService, private serverTime: ServerTimeService) {}
 
   ngOnInit(): void {
     this.tick();
@@ -58,7 +59,7 @@ export class CartTimerComponent implements OnInit, OnDestroy {
     const expiryTime = Math.floor(Number(sessionExpiry) / 1000);
     if (!Number.isFinite(expiryTime)) return null;
 
-    const currentTime = Math.floor(Date.now() / 1000);
+    const currentTime = Math.floor(this.serverTime.now().toMillis() / 1000);
     return expiryTime - currentTime;
   }
 

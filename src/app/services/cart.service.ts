@@ -1,7 +1,7 @@
 import { Injectable, signal, computed, effect, inject } from '@angular/core';
 import { AuthService } from './auth.service';
 import { BookingService, HoldLimits } from './booking.service';
-import { WaitingRoomService } from './waiting-room.service';
+import { WaitingRoomService, admissionCovers } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { BookingUtils } from '../utils/booking-utils';
 import { DateTime } from 'luxon';
 
@@ -194,13 +194,7 @@ export class CartService {
       return items.map(item => {
         const normalizedItem = this.normalizeCartItem(item);
         if (!normalizedItem.waitingRoomActive) return normalizedItem;
-        const facilityKey = `${normalizedItem.collectionId}#${normalizedItem.activityType}#${normalizedItem.activityId}`;
-        if (
-          admission &&
-          admission.facilityKey === facilityKey &&
-          admission.dateKey === normalizedItem.startDate &&
-          !this.waitingRoomService.isExpired(admission)
-        ) {
+        if (admissionCovers(admission, normalizedItem) && !this.waitingRoomService.isExpired(admission)) {
           return normalizedItem; // valid admission — keep the flag
         }
         return { ...normalizedItem, waitingRoomActive: false }; // stale — clear it

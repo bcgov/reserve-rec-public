@@ -15,6 +15,7 @@ class MockSearchMapComponent {
 }
 import { provideRouter } from '@angular/router';
 import { ConfigService } from '../services/config.service';
+import { provideDayUseWaitingRoom } from '../services/waiting-room-host';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideToastr } from 'ngx-toastr';
@@ -30,6 +31,7 @@ describe('ActivityDetailsComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ActivityDetailsComponent],
       providers: [
+        provideDayUseWaitingRoom(),
         ConfigService,
         provideRouter([{ path: 'activity/:orcs/:activityType/:identifier', component: ActivityDetailsComponent }]),
         provideHttpClient(),

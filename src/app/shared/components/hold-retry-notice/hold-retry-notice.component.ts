@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy
 import { NgClass } from '@angular/common';
 import { DateTime } from 'luxon';
 import { Constants } from '../../../constants';
-import { ServerTimeService } from '../../../services/server-time.service';
+import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 
 export function holdRetryMessage(retryAt: DateTime, now: DateTime): string {
   const local = retryAt.setZone(Constants.timeZoneIANA);

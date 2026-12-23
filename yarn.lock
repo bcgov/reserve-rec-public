@@ -2041,10 +2041,10 @@
   dependencies:
     tslib "^2.3.0"
 
-"@digitalspace/reserve-rec-shared@^1.0.2":
-  version "1.0.2"
-  resolved "https://registry.yarnpkg.com/@digitalspace/reserve-rec-shared/-/reserve-rec-shared-1.0.2.tgz#424fb156dbc23de0b9c2b25dbc96a57a1745714a"
-  integrity sha512-wKeSJ/CpKRsIJpeyzTwtl5UkSK2kVCGimzEVbtJKN5IjMwXZuNCm7SdSDB9m8uWm7BAay+qtWX6Oj39AYVbgrg==
+"@digitalspace/reserve-rec-shared@^1.0.3":
+  version "1.0.3"
+  resolved "https://registry.yarnpkg.com/@digitalspace/reserve-rec-shared/-/reserve-rec-shared-1.0.3.tgz#6deff763d5655bb51b9db1602e5d73e7579bb4cc"
+  integrity sha512-3e76A0FZCigyAXoWkZQ1NMDgJOsNQzC6FzhhejsphisGDVfKUKgumXqrrW84+VeOyLoj1EN5qsYGGhqFD5O1Iw==
   dependencies:
     tslib "^2.3.0"
 

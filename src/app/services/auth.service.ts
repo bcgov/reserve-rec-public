@@ -294,7 +294,7 @@ export class AuthService {
 
   // Where a fresh sign-in lands: Step 4 for a confirmed transfer, else the saved returnUrl, else home.
   async navigateAfterSignIn(userAttributes: Record<string, unknown>) {
-    const returnUrl = sessionStorage.getItem('returnUrl');
+    const returnUrl = toRoutePath(sessionStorage.getItem('returnUrl'));
     sessionStorage.removeItem('returnUrl');
     // A BC Parks user who already started the transfer must finish it with BCSC (account migration),
     // so send them to Step 4 instead of where they were going.
@@ -302,10 +302,8 @@ export class AuthService {
     if (confirmedMigration) {
       sessionStorage.setItem(MIGRATION_CONFIRMED_KEY, confirmedMigration);
       await this.router.navigate(['/migration-confirm']);
-    } else if (returnUrl) {
-      await this.router.navigateByUrl(returnUrl);
     } else {
-      await this.router.navigate(['/']);
+      await this.router.navigateByUrl(returnUrl ?? '/');
     }
   }
 

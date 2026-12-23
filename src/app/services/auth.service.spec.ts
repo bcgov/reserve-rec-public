@@ -207,7 +207,16 @@ describe('AuthService', () => {
     it('sends a user with nothing saved home', async () => {
       await service.navigateAfterSignIn({ 'custom:migrationPending': 'false', 'custom:migrationId': 'none' });
 
-      expect(router.navigate).toHaveBeenCalledWith(['/']);
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+      expect(sessionStorage.getItem('returnUrl')).toBeNull();
+    });
+
+    it('sends a user home when the saved page is on another site', async () => {
+      sessionStorage.setItem('returnUrl', 'https://example.com/checkout');
+
+      await service.navigateAfterSignIn({ 'custom:migrationPending': 'false', 'custom:migrationId': 'none' });
+
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/');
       expect(sessionStorage.getItem('returnUrl')).toBeNull();
     });
   });

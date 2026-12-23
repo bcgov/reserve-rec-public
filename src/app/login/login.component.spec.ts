@@ -45,7 +45,7 @@ describe('LoginComponent', () => {
       const authService = TestBed.inject(AuthService);
       authService.checkIfSignedIn = async () => authService.user.set(signedIn ? { sub: 'sub-1' } : null);
       refreshes = 0;
-      authService.setRefresh = async () => { refreshes++; };
+      authService.setRefresh = async () => { refreshes++; return true; };
       navigations = [];
       TestBed.inject(Router).navigate = async (commands: any[]) => { navigations.push(commands); return true; };
     }
@@ -92,6 +92,13 @@ describe('LoginComponent', () => {
       expect(component.showAmplifyAuth).toBe(true);
       expect(content.textContent).toContain('Sign in to your BC Parks account');
       expect(content.textContent).toContain('BC Parks account you want to migrate');
+    });
+
+    it('opens the password reset form from the account transfer page', () => {
+      render({ reason: 'migration', view: 'forgotPassword' });
+
+      expect(component.showAmplifyAuth).toBe(true);
+      expect(component.initialState).toBe('forgotPassword');
     });
 
     it('is shown as an alert with ?bcsc=retry', () => {

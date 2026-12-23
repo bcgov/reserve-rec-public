@@ -32,7 +32,7 @@ import { FormsModule } from '@angular/forms';
 export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
   showAmplifyAuth = false;
   authKey = Date.now();
-  initialState: 'signIn' | 'signUp' = 'signIn';
+  initialState: 'signIn' | 'signUp' | 'forgotPassword' = 'signIn';
 
   loginReason: string | null = null;
   bcscRetry = false;
@@ -441,7 +441,10 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
     this.bcscRetry = this.route.snapshot.queryParamMap.get('bcsc') === 'retry';
     if (this.loginReason === 'migration') {
       this.showAmplifyAuth = true;
-      this.initialState = 'signIn';
+      // "Forgot your password?" on the account transfer page opens the reset form
+      this.initialState = this.route.snapshot.queryParamMap.get('view') === 'forgotPassword'
+        ? 'forgotPassword'
+        : 'signIn';
     }
 
     const now = new Date();

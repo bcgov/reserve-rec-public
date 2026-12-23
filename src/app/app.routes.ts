@@ -112,14 +112,14 @@ export const routes: Routes = [
   },
   {
     path: 'migrate',
-    title: 'Migrate',
-    canActivate: [LoginGuard, migrateGuard],
+    title: 'BC Services Card account transfer',
+    canActivate: [migrateGuard],
     loadComponent: () => import('./migrate/migrate.component')
       .then(mod => mod.MigrateComponent)
   },
   {
     path: 'migration-confirm',
-    title: 'Confirm account migration',
+    title: 'BC Services Card account transfer',
     loadComponent: () => import('./migrate/migration-confirm.component')
       .then(mod => mod.MigrationConfirmComponent)
   },

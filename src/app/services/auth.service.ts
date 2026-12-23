@@ -10,6 +10,7 @@ import { Constants } from '../constants';
 import { ToastService, ToastTypes } from './toast.service';
 import { FeatureFlagService } from './feature-flag.service';
 import { ServerTimeService, WaitingRoomService } from '@digitalspace/reserve-rec-shared/waiting-room';
+import { toRoutePath } from '../utils/return-url-utils';
 
 @Injectable({
   providedIn: 'root'
@@ -138,14 +139,11 @@ export class AuthService {
             this.jwtToken = session.credentials.sessionToken;
             await this.setRefresh();
 
-            // Check for returnUrl in sessionStorage (set by guard)
-            const returnUrl = sessionStorage.getItem('returnUrl');
-            if (returnUrl) {
-              sessionStorage.removeItem('returnUrl');
-              await this.router.navigateByUrl(returnUrl);
-            } else {
-              await this.router.navigate(['/']);
-            }
+            // Where the visitor was headed before signing in, set by a guard or by
+            // the waiting room page; home when there is nowhere to go back to.
+            const stored = sessionStorage.getItem('returnUrl');
+            sessionStorage.removeItem('returnUrl');
+            await this.router.navigateByUrl(toRoutePath(stored) ?? '/');
           } catch (error) {
             // The login page shows nothing once signed in, so don't leave the
             // user there half signed in: sign out and say so (#989).

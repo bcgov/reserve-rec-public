@@ -213,6 +213,16 @@ describe('FacilityDetailsComponent', () => {
       expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');
     });
 
+    it('stays on an activity whose passes failed to load', async () => {
+      // getProductsByActivity shows an error toast and returns null when the request fails
+      const lookup = spyOn(TestBed.inject(ProductService), 'getProductsByActivity').and.resolveTo(null);
+      TestBed.inject(ActivatedRoute).snapshot.data['facility'].activities = [1, 7].map(activity);
+      const loaded = TestBed.createComponent(FacilityDetailsComponent).componentInstance;
+      await loaded.ngOnInit();
+      expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');
+      expect(lookup).toHaveBeenCalledTimes(1);
+    });
+
     it('stops at the first activity that has passes', async () => {
       const { loaded, lookup } = await loadWith([1, 7], [1, 7]);
       expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');

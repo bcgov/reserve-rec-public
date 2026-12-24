@@ -164,13 +164,13 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
 
     // The Activity picker was removed (#705) — a facility-level day-use pass has
     // no meaningful choice to offer, so resolve the activity here and pre-load its
-    // products. Falls back to the first activity if a facility ever carries more
-    // than one, so the rest of the flow still has an activity to book against.
-    if (this.availableActivities.length) {
-      const activity = this.availableActivities[0].value;
+    // products. A facility can carry more than one, in no set order, and a new one
+    // may not have passes yet (#1105), so use the first that has something to book.
+    for (const { value: activity } of this.availableActivities) {
       // Set the control value without emitting so the valueChanges subscription doesn't fire a duplicate call
       this.form.get('selectedActivity').setValue(activity, { emitEvent: false });
       await this.setFormProduct(activity);
+      if (this.availableProducts.length) break;
     }
   }
 

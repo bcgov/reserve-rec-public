@@ -29,6 +29,7 @@ import { BookingService } from '../services/booking.service';
 import { CartItem, CartService } from '../services/cart.service';
 import { ToastService } from '../services/toast.service';
 import { ProductDateService } from '../services/product-date.service';
+import { ProductService } from '../services/product.service';
 import { ApiService } from '../services/api.service';
 import { InventoryPoolService } from '../services/inventory-pool.service';
 
@@ -190,6 +191,43 @@ describe('FacilityDetailsComponent', () => {
       .toContain('could not load this day-use area');
     // The booking form must not be offered for a facility that never loaded.
     expect(el.querySelector('form')).toBeNull();
+  });
+
+  describe('choosing the activity to book', () => {
+    const activity = (id: number) => ({ pk: 'activity::bcparks_363', sk: `dayuse::${id}`, displayName: `Activity ${id}` });
+    const pass = (id: number) => ({ pk: `product::bcparks_363::dayuse::${id}`, productId: 1, displayName: `Pass ${id}` });
+
+    async function loadWith(activityIds: number[], idsWithPasses: number[]) {
+      const lookup = spyOn(TestBed.inject(ProductService), 'getProductsByActivity').and.callFake(
+        async (_collectionId, _activityType, id) => ({ items: idsWithPasses.includes(Number(id)) ? [pass(Number(id))] : [] }) as any
+      );
+      TestBed.inject(ActivatedRoute).snapshot.data['facility'].activities = activityIds.map(activity);
+      const loaded = TestBed.createComponent(FacilityDetailsComponent).componentInstance;
+      await loaded.ngOnInit();
+      return { loaded, lookup };
+    }
+
+    it('skips an activity that has no passes yet', async () => {
+      const { loaded } = await loadWith([7, 1], [1]);
+      expect(loaded.availableProducts.map((p: any) => p.display)).toEqual(['Pass 1']);
+      expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');
+    });
+
+    it('stays on an activity whose passes failed to load', async () => {
+      // getProductsByActivity shows an error toast and returns null when the request fails
+      const lookup = spyOn(TestBed.inject(ProductService), 'getProductsByActivity').and.resolveTo(null);
+      TestBed.inject(ActivatedRoute).snapshot.data['facility'].activities = [1, 7].map(activity);
+      const loaded = TestBed.createComponent(FacilityDetailsComponent).componentInstance;
+      await loaded.ngOnInit();
+      expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');
+      expect(lookup).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops at the first activity that has passes', async () => {
+      const { loaded, lookup } = await loadWith([1, 7], [1, 7]);
+      expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');
+      expect(lookup).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('reservation window', () => {

@@ -68,16 +68,7 @@
                    validateCustomSignUp so Amplify renders each one under its own
                    field, the same as the fields below (#685). -->
               <amplify-sign-up-form-fields></amplify-sign-up-form-fields>
-              <div class="alert alert-info password-requirements" role="alert">
-                <strong>Password Requirements:</strong>
-                <ul class="mb-0">
-                  <li>At least 8 characters</li>
-                  <li>At least one uppercase letter</li>
-                  <li>At least one lowercase letter</li>
-                  <li>At least one number</li>
-                  <li>At least one special character</li>
-                </ul>
-              </div>
+              <ng-container *ngTemplateOutlet="passwordRequirements"></ng-container>
               <div class="section-heading">Contact Information</div>
               <div class="solid-divider"></div>
               <div class="row">
@@ -302,6 +293,11 @@
                 </div>
               }
             </ng-template>
+            <!-- Filling this slot replaces Amplify's own heading, so it is repeated here. -->
+            <ng-template amplifySlot="confirm-reset-password-header">
+              <h3 class="amplify-heading amplify-heading--3">Reset Password</h3>
+              <ng-container *ngTemplateOutlet="passwordRequirements"></ng-container>
+            </ng-template>
             <!-- Empty on purpose: auth.service shows the app's loading overlay
                  while it finishes sign-in and navigates away (#989) -->
             <ng-template amplifySlot="authenticated"></ng-template>
@@ -313,3 +309,16 @@
 
   </div>
 </div>
+
+<ng-template #passwordRequirements>
+  <div class="alert alert-info password-requirements" role="alert">
+    <strong>Password Requirements:</strong>
+    <ul class="mb-0">
+      <li>At least 8 characters</li>
+      <li>At least one uppercase letter</li>
+      <li>At least one lowercase letter</li>
+      <li>At least one number</li>
+      <li>At least one special character</li>
+    </ul>
+  </div>
+</ng-template>

@@ -116,6 +116,22 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
   private static readonly SIGN_UP_GENERIC_ERROR =
     'We could not create your account. Please check your details and try again.';
 
+  // Password reset failures a user can act on. Blaming the code for all of them
+  // sent people with a weak password round in circles (#1111).
+  private static readonly RESET_ERRORS: Record<string, string> = {
+    InvalidPasswordException: 'That password does not meet the requirements listed above.',
+    CodeMismatchException:
+      'That code is not valid or has expired. Check the code or request a new one.',
+    ExpiredCodeException:
+      'That code is not valid or has expired. Check the code or request a new one.',
+    TooManyFailedAttemptsException: 'Too many attempts. Wait a moment and try again.',
+    TooManyRequestsException: 'Too many attempts. Wait a moment and try again.',
+    LimitExceededException: 'Too many attempts. Wait a moment and try again.',
+  };
+
+  private static readonly RESET_GENERIC_ERROR =
+    'We could not reset your password. Please try again.';
+
   private clearAllErrors(): void {
     this.emailError = '';
     this.passwordError = '';
@@ -259,7 +275,7 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
 
     handleForgotPasswordSubmit: (input: Parameters<typeof confirmResetPassword>[0]) =>
       this.withGenericError(() => confirmResetPassword(input),
-        'We could not reset your password. Check the code and try again.'),
+        LoginComponent.RESET_GENERIC_ERROR, LoginComponent.RESET_ERRORS),
   };
 
   // One place that turns the form's raw values into validation messages on the
@@ -329,12 +345,17 @@ export class LoginComponent implements OnInit, AfterViewInit, AfterViewChecked {
     throw new Error(message);
   }
 
-  private async withGenericError<T>(run: () => Promise<T>, message: string): Promise<T> {
+  private async withGenericError<T>(
+    run: () => Promise<T>,
+    message: string,
+    messagesByName: Record<string, string> = {}
+  ): Promise<T> {
     try {
       return await run();
     } catch (error) {
       console.error('Auth error:', error);
-      throw new Error(message);
+      const name = (error as { name?: string })?.name ?? '';
+      throw new Error(messagesByName[name] ?? message);
     }
   }
 

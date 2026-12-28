@@ -81,7 +81,7 @@ export class BookingService {
       this.loadingService.removeFromFetchList(Constants.dataIds.CREATE_BOOKING_RESULT);
       this.loggerService.error(error);
       // Surface waiting room 403 so callers can redirect appropriately
-      if (error?.status === 403 && error?.error?.waitingRoom) {
+      if (error?.status === 403 && error?.error?.data?.waitingRoom) {
         const wrError: any = new Error('Waiting room required');
         wrError.waitingRoom = true;
         throw wrError;

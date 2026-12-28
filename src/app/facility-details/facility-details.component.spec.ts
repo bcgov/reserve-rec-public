@@ -23,7 +23,7 @@ import { BsModalService } from 'ngx-bootstrap/modal';
 import { Title } from '@angular/platform-browser';
 import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { DateTime } from 'luxon';
 import { BookingService } from '../services/booking.service';
 import { CartItem, CartService } from '../services/cart.service';
@@ -447,6 +447,59 @@ describe('FacilityDetailsComponent', () => {
       expect(bookButton()?.getAttribute('aria-disabled')).toBe('true');
       expect(bookButton()?.getAttribute('aria-describedby')).toBe('hold-retry-notice');
       expect(toastSpy).not.toHaveBeenCalled();
+    });
+
+    describe('waiting room', () => {
+      let buildUrl: jasmine.Spy;
+      const refuse = (body: object) =>
+        spyOn((component as any).apiService, 'post').and.returnValue(throwError(() => ({ status: 403, error: body })));
+
+      beforeEach(() => {
+        // Only the hash of the current URL changes, so the redirect doesn't unload the test page.
+        // A bare '#waiting-room' would resolve against <base href="/"> and leave it.
+        buildUrl = spyOn((component as any).waitingRoomService, 'buildWaitingRoomUrl')
+          .and.returnValue(`${location.href.split('#')[0]}#waiting-room`);
+        Object.assign(component as any, { selectedCollectionId: 'c1', selectedActivityType: 'dayuse', selectedActivityId: 'a1' });
+      });
+
+      afterEach(() => history.replaceState(null, '', location.pathname + location.search));
+
+      it('goes to the waiting room with the selections kept when it opened after the date was picked', async () => {
+        refuse({ code: 403, data: { waitingRoom: true, refusal: 'waiting_room' }, msg: 'Waiting room required for this booking' });
+        // The first render clears the count set in the outer beforeEach.
+        component.form.get('selectedVisitors').setValue('2', { emitEvent: false });
+
+        await component.submit();
+
+        expect(location.hash).toBe('#waiting-room');
+        const [collectionId, activityType, activityId, startDate, returnUrl, facilityName] = buildUrl.calls.mostRecent().args;
+        expect([collectionId, activityType, activityId, startDate]).toEqual(['c1', 'dayuse', 'a1', date]);
+        expect(facilityName).toBe('Joffre Lakes Park');
+        const selections = new URL(returnUrl).searchParams;
+        expect(selections.get('product')).toBe('product::c1::dayuse::a1#p1');
+        expect(selections.get('date')).toBe(date);
+        expect(selections.get('visitors')).toBe('2');
+        expect(toastSpy).not.toHaveBeenCalled();
+      });
+
+      it('goes to the waiting room without trying to book when the facility queue is known to be open', async () => {
+        const post = spyOn((component as any).apiService, 'post');
+        (component as any).waitingRoomActive = true;
+
+        await component.submit();
+
+        expect(location.hash).toBe('#waiting-room');
+        expect(post).not.toHaveBeenCalled();
+      });
+
+      it('shows the error when the refusal is not about joining the waiting room', async () => {
+        refuse({ code: 403, data: { code: 'DATE_MISMATCH', refusal: 'waiting_room' }, msg: 'Admission is locked to a different date' });
+
+        await component.submit();
+
+        expect(buildUrl).not.toHaveBeenCalled();
+        expect(toastSpy).toHaveBeenCalledWith('Admission is locked to a different date', 'Error', jasmine.anything());
+      });
     });
 
     it('does not try another hold while waiting', async () => {

@@ -23,7 +23,7 @@ import { BsModalService } from 'ngx-bootstrap/modal';
 import { Title } from '@angular/platform-browser';
 import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { DateTime } from 'luxon';
 import { BookingService } from '../services/booking.service';
 import { CartItem, CartService } from '../services/cart.service';
@@ -411,6 +411,12 @@ describe('FacilityDetailsComponent', () => {
     const el = (): HTMLElement => fixture.nativeElement;
     const notice = () => el().querySelector('#hold-retry-notice')?.textContent?.trim() ?? '';
     const bookButton = () => Array.from(el().querySelectorAll('button')).find(b => b.textContent?.includes('Book day-use pass'));
+    const pressBookTwice = () => {
+      component.selectedActivitySubType = 'vehicleParking'; // no visitor count needed
+      fixture.detectChanges();
+      bookButton()?.click();
+      bookButton()?.click();
+    };
 
     beforeEach(() => {
       localStorage.clear();
@@ -523,6 +529,57 @@ describe('FacilityDetailsComponent', () => {
       await component.submit();
 
       expect(cartService.items()[0]?.holdLimits).toEqual({ freeRemovalsLeft: 1 });
+    });
+
+    it('sends one booking when the Book button is pressed twice', async () => {
+      let finish: (booking: any) => void;
+      const create = spyOn(bookingService, 'createBooking').and.returnValue(new Promise(resolve => (finish = resolve)));
+
+      pressBookTwice();
+      fixture.detectChanges();
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(bookButton()?.getAttribute('aria-disabled')).toBe('true');
+      expect(bookButton()?.querySelector('.spinner-border:not(.d-none)')).not.toBeNull();
+
+      finish!({ bookingId: 'b1', sessionId: 's1' });
+      await fixture.whenStable();
+      expect(cartService.items().length).toBe(1);
+      expect(toastSpy).toHaveBeenCalledOnceWith('Item added to cart', 'Success', jasmine.anything());
+    });
+
+    it('lets the user try again after a failed booking', async () => {
+      const create = spyOn(bookingService, 'createBooking').and.rejectWith({ status: 500, error: { msg: 'Server error' } });
+
+      await component.submit();
+      fixture.detectChanges();
+
+      expect(bookButton()?.hasAttribute('aria-disabled')).toBeFalse();
+      expect(bookButton()?.querySelector('.spinner-border:not(.d-none)')).toBeNull();
+
+      await component.submit();
+      expect(create).toHaveBeenCalledTimes(2);
+    });
+
+    it('opens one replace prompt for two presses, and Cancel frees the Book button', async () => {
+      cartService.addToCart({ bookingId: 'old-booking', startDate: date } as CartItem);
+      const cancel = new Subject<void>();
+      const show = spyOn(TestBed.inject(BsModalService), 'show').and.returnValue({
+        content: { confirmButton: of(), cancelButton: cancel },
+        hide: () => undefined,
+        onHide: of(),
+      } as any);
+      const create = spyOn(bookingService, 'createBooking');
+
+      pressBookTwice();
+      expect(show).toHaveBeenCalledTimes(1);
+
+      cancel.next();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(create).not.toHaveBeenCalled();
+      expect(bookButton()?.hasAttribute('aria-disabled')).toBeFalse();
     });
   });
 

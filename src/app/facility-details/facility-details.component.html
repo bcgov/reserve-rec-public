@@ -345,10 +345,12 @@
                 <button
                   class="disable-btn btn bg-white text-primary fw-bold rounded-1 px-4 w-100"
                   [disabled]="(!this.form.get('selectedVisitors').value && selectedActivitySubType !== 'vehicleParking') || !this.form.get('selectedDate').value || !this.form.get('selectedProduct').value || !this.passesAvailable"
-                  [attr.aria-disabled]="holdRetryAt ? 'true' : null"
+                  [attr.aria-disabled]="holdRetryAt || isSubmitting() ? 'true' : null"
                   [attr.aria-describedby]="holdRetryAt ? 'hold-retry-notice' : null"
                   (click)="submit()"
                   >
+                  <!-- Hidden, not removed with @if: the animations renderer leaves a removed spinner on screen until the next render. -->
+                  <span class="spinner-border spinner-border-sm me-2" [class.d-none]="!isSubmitting()" aria-hidden="true"></span>
                   {{ passesAvailable ? "Book day-use pass" : "No passes available" }}
                 </button>
               } @else { <!-- Status is passes not required.... or unknown  -->

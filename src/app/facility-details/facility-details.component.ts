@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, EventEmitter, inject, NgZone, OnDestroy, OnInit, Output } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, EventEmitter, inject, NgZone, OnDestroy, OnInit, Output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { lastValueFrom } from 'rxjs';
 import { DateTime } from 'luxon';
@@ -49,6 +49,7 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
   public loadingProducts = false;
   public loadingDates = false;
   public loadingPasses = false;
+  public isSubmitting = signal(false);
   
   public facility;
   public geozone;
@@ -571,8 +572,18 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   async submit(): Promise<void> {
-    if (this.holdRetryAt) return;
+    // The loading overlay stops a second click, but not a second Enter key press.
+    if (this.holdRetryAt || this.isSubmitting()) return;
 
+    this.isSubmitting.set(true);
+    try {
+      await this.bookPass();
+    } finally {
+      this.isSubmitting.set(false);
+    }
+  }
+
+  private async bookPass(): Promise<void> {
     // Gate the booking action when Mode 2 is active and user lacks admission
     if (this.waitingRoomService.mode2Active() &&
         !this.waitingRoomService.hasValidAdmission(this.mode2Key, '')) {

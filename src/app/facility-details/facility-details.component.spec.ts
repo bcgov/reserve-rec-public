@@ -23,12 +23,13 @@ import { BsModalService } from 'ngx-bootstrap/modal';
 import { Title } from '@angular/platform-browser';
 import { ServerTimeService } from '@digitalspace/reserve-rec-shared/waiting-room';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { DateTime } from 'luxon';
 import { BookingService } from '../services/booking.service';
 import { CartItem, CartService } from '../services/cart.service';
 import { ToastService } from '../services/toast.service';
 import { ProductDateService } from '../services/product-date.service';
+import { ProductService } from '../services/product.service';
 import { ApiService } from '../services/api.service';
 import { InventoryPoolService } from '../services/inventory-pool.service';
 
@@ -190,6 +191,43 @@ describe('FacilityDetailsComponent', () => {
       .toContain('could not load this day-use area');
     // The booking form must not be offered for a facility that never loaded.
     expect(el.querySelector('form')).toBeNull();
+  });
+
+  describe('choosing the activity to book', () => {
+    const activity = (id: number) => ({ pk: 'activity::bcparks_363', sk: `dayuse::${id}`, displayName: `Activity ${id}` });
+    const pass = (id: number) => ({ pk: `product::bcparks_363::dayuse::${id}`, productId: 1, displayName: `Pass ${id}` });
+
+    async function loadWith(activityIds: number[], idsWithPasses: number[]) {
+      const lookup = spyOn(TestBed.inject(ProductService), 'getProductsByActivity').and.callFake(
+        async (_collectionId, _activityType, id) => ({ items: idsWithPasses.includes(Number(id)) ? [pass(Number(id))] : [] }) as any
+      );
+      TestBed.inject(ActivatedRoute).snapshot.data['facility'].activities = activityIds.map(activity);
+      const loaded = TestBed.createComponent(FacilityDetailsComponent).componentInstance;
+      await loaded.ngOnInit();
+      return { loaded, lookup };
+    }
+
+    it('skips an activity that has no passes yet', async () => {
+      const { loaded } = await loadWith([7, 1], [1]);
+      expect(loaded.availableProducts.map((p: any) => p.display)).toEqual(['Pass 1']);
+      expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');
+    });
+
+    it('stays on an activity whose passes failed to load', async () => {
+      // getProductsByActivity shows an error toast and returns null when the request fails
+      const lookup = spyOn(TestBed.inject(ProductService), 'getProductsByActivity').and.resolveTo(null);
+      TestBed.inject(ActivatedRoute).snapshot.data['facility'].activities = [1, 7].map(activity);
+      const loaded = TestBed.createComponent(FacilityDetailsComponent).componentInstance;
+      await loaded.ngOnInit();
+      expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');
+      expect(lookup).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops at the first activity that has passes', async () => {
+      const { loaded, lookup } = await loadWith([1, 7], [1, 7]);
+      expect(loaded.form.get('selectedActivity').value).toBe('activity::bcparks_363#dayuse::1');
+      expect(lookup).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('reservation window', () => {
@@ -411,6 +449,12 @@ describe('FacilityDetailsComponent', () => {
     const el = (): HTMLElement => fixture.nativeElement;
     const notice = () => el().querySelector('#hold-retry-notice')?.textContent?.trim() ?? '';
     const bookButton = () => Array.from(el().querySelectorAll('button')).find(b => b.textContent?.includes('Book day-use pass'));
+    const pressBookTwice = () => {
+      component.selectedActivitySubType = 'vehicleParking'; // no visitor count needed
+      fixture.detectChanges();
+      bookButton()?.click();
+      bookButton()?.click();
+    };
 
     beforeEach(() => {
       localStorage.clear();
@@ -576,6 +620,57 @@ describe('FacilityDetailsComponent', () => {
       await component.submit();
 
       expect(cartService.items()[0]?.holdLimits).toEqual({ freeRemovalsLeft: 1 });
+    });
+
+    it('sends one booking when the Book button is pressed twice', async () => {
+      let finish: (booking: any) => void;
+      const create = spyOn(bookingService, 'createBooking').and.returnValue(new Promise(resolve => (finish = resolve)));
+
+      pressBookTwice();
+      fixture.detectChanges();
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(bookButton()?.getAttribute('aria-disabled')).toBe('true');
+      expect(bookButton()?.querySelector('.spinner-border:not(.d-none)')).not.toBeNull();
+
+      finish!({ bookingId: 'b1', sessionId: 's1' });
+      await fixture.whenStable();
+      expect(cartService.items().length).toBe(1);
+      expect(toastSpy).toHaveBeenCalledOnceWith('Item added to cart', 'Success', jasmine.anything());
+    });
+
+    it('lets the user try again after a failed booking', async () => {
+      const create = spyOn(bookingService, 'createBooking').and.rejectWith({ status: 500, error: { msg: 'Server error' } });
+
+      await component.submit();
+      fixture.detectChanges();
+
+      expect(bookButton()?.hasAttribute('aria-disabled')).toBeFalse();
+      expect(bookButton()?.querySelector('.spinner-border:not(.d-none)')).toBeNull();
+
+      await component.submit();
+      expect(create).toHaveBeenCalledTimes(2);
+    });
+
+    it('opens one replace prompt for two presses, and Cancel frees the Book button', async () => {
+      cartService.addToCart({ bookingId: 'old-booking', startDate: date } as CartItem);
+      const cancel = new Subject<void>();
+      const show = spyOn(TestBed.inject(BsModalService), 'show').and.returnValue({
+        content: { confirmButton: of(), cancelButton: cancel },
+        hide: () => undefined,
+        onHide: of(),
+      } as any);
+      const create = spyOn(bookingService, 'createBooking');
+
+      pressBookTwice();
+      expect(show).toHaveBeenCalledTimes(1);
+
+      cancel.next();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(create).not.toHaveBeenCalled();
+      expect(bookButton()?.hasAttribute('aria-disabled')).toBeFalse();
     });
   });
 

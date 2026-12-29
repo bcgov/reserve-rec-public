@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, EventEmitter, inject, NgZone, OnDestroy, OnInit, Output } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, EventEmitter, inject, NgZone, OnDestroy, OnInit, Output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { lastValueFrom } from 'rxjs';
 import { DateTime } from 'luxon';
@@ -49,6 +49,7 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
   public loadingProducts = false;
   public loadingDates = false;
   public loadingPasses = false;
+  public isSubmitting = signal(false);
   
   public facility;
   public geozone;
@@ -164,13 +165,14 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
 
     // The Activity picker was removed (#705) — a facility-level day-use pass has
     // no meaningful choice to offer, so resolve the activity here and pre-load its
-    // products. Falls back to the first activity if a facility ever carries more
-    // than one, so the rest of the flow still has an activity to book against.
-    if (this.availableActivities.length) {
-      const activity = this.availableActivities[0].value;
+    // products. A facility can carry more than one, in no set order, and a new one
+    // may not have passes yet (#1105), so use the first that has something to book.
+    // A failed lookup stops here, so an error never swaps in another activity's passes.
+    for (const { value: activity } of this.availableActivities) {
       // Set the control value without emitting so the valueChanges subscription doesn't fire a duplicate call
       this.form.get('selectedActivity').setValue(activity, { emitEvent: false });
-      await this.setFormProduct(activity);
+      const loaded = await this.setFormProduct(activity);
+      if (!loaded || this.availableProducts.length) break;
     }
   }
 
@@ -235,9 +237,10 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
     this.setFormPassesAvailable();
   }
 
-  async setFormProduct(activity) {
+  /** Resolves to false when the products could not be loaded. */
+  async setFormProduct(activity): Promise<boolean> {
     // When the user chooses/changes the activity, we need to retrieve the products related
-    if (!activity) return;
+    if (!activity) return false;
     
     const pk = activity.split('#')[0];
     const sk = activity.split('#')[1];
@@ -257,7 +260,8 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
     this.passValidity = null;
 
     // The related product pk/sk is made up from the selected activity's pk/sk
-    const relatedProducts = (await this.productService.getProductsByActivity(collectionId, activityType, activityId))?.items || [];
+    const response = await this.productService.getProductsByActivity(collectionId, activityType, activityId);
+    const relatedProducts = response?.items || [];
     this.loadingProducts = false;
 
     // Populate the "Pass type" dropdown with each product
@@ -269,6 +273,7 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
             value: `${product?.pk}#${product?.productId}`
           }
         });
+    return !!response;
   }
 
   setFormProductDates() {
@@ -567,8 +572,18 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   async submit(): Promise<void> {
-    if (this.holdRetryAt) return;
+    // The loading overlay stops a second click, but not a second Enter key press.
+    if (this.holdRetryAt || this.isSubmitting()) return;
 
+    this.isSubmitting.set(true);
+    try {
+      await this.bookPass();
+    } finally {
+      this.isSubmitting.set(false);
+    }
+  }
+
+  private async bookPass(): Promise<void> {
     // Gate the booking action when Mode 2 is active and user lacks admission
     if (this.waitingRoomService.mode2Active() &&
         !this.waitingRoomService.hasValidAdmission(this.mode2Key, '')) {

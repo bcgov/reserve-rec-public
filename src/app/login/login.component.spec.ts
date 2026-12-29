@@ -437,6 +437,83 @@ describe('LoginComponent', () => {
     });
   });
 
+  // Every reset failure blamed the code, so people with a weak password kept
+  // requesting new codes (#1111).
+  describe('password reset failures say what went wrong', () => {
+    const fail = async (error: unknown): Promise<string> => {
+      spyOn(console, 'error');
+      return (component as any)
+        .withGenericError(
+          () => Promise.reject(error),
+          (LoginComponent as any).RESET_GENERIC_ERROR,
+          (LoginComponent as any).RESET_ERRORS
+        )
+        .then(() => '', (e: Error) => e.message);
+    };
+
+    const weakPassword = 'That password does not meet the requirements listed above.';
+    const badCode = 'That code is not valid or has expired. Check the code or request a new one.';
+    const tooMany = 'Too many attempts. Wait a moment and try again.';
+
+    [
+      ['InvalidPasswordException', weakPassword],
+      ['CodeMismatchException', badCode],
+      ['ExpiredCodeException', badCode],
+      ['LimitExceededException', tooMany],
+      ['TooManyRequestsException', tooMany],
+      ['TooManyFailedAttemptsException', tooMany],
+    ].forEach(([name, message]) => {
+      it(`${name} shows "${message}"`, async () => {
+        expect(await fail({ name, message: 'raw Cognito text' })).toBe(message);
+      });
+    });
+
+    it('keeps a generic message for anything else', async () => {
+      expect(await fail({ name: 'InternalErrorException', message: 'raw Cognito text' }))
+        .toBe('We could not reset your password. Please try again.');
+    });
+
+    // The weak-password message points at this list, so the two go together.
+    it('lists the password requirements on the reset form', async () => {
+      const el: HTMLElement = fixture.nativeElement;
+      const settle = async () => {
+        for (let i = 0; i < 5; i++) {
+          await new Promise(resolve => setTimeout(resolve));
+          fixture.detectChanges();
+        }
+      };
+      component.services.handleForgotPassword = () => Promise.resolve({
+        isPasswordReset: false,
+        nextStep: { resetPasswordStep: 'CONFIRM_RESET_PASSWORD_WITH_CODE', codeDeliveryDetails: {} },
+      });
+      component.initialState = 'forgotPassword';
+      component.showAmplifyAuth = true;
+      await settle();
+
+      const email = el.querySelector<HTMLInputElement>('amplify-forgot-password input')!;
+      email.value = 'someone@example.com';
+      email.dispatchEvent(new Event('input', { bubbles: true }));
+      el.querySelector<HTMLButtonElement>('amplify-forgot-password button[type="submit"]')!.click();
+      await settle();
+
+      const form = el.querySelector('amplify-confirm-reset-password')!;
+      expect(form.querySelectorAll('h3').length).toBe(1);
+      expect(form.querySelector('.password-requirements')?.textContent)
+        .toContain('At least one special character');
+    });
+
+    it('uses these messages when the reset form is submitted', async () => {
+      const spy = spyOn(component as any, 'withGenericError').and.resolveTo(undefined);
+
+      await component.services.handleForgotPasswordSubmit({} as any);
+
+      expect(spy.calls.mostRecent().args.slice(1)).toEqual([
+        (LoginComponent as any).RESET_GENERIC_ERROR,
+        (LoginComponent as any).RESET_ERRORS,
+      ]);
+    });
+  });
+
   // #685: the field carried no "(Optional)" marker, so it read as mandatory
   // while an account could still be created without one. Account settings
   // already require a mobile number, so sign-up asks for one too.

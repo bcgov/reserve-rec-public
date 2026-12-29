@@ -597,14 +597,7 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
     if (this.waitingRoomActive && this.selectedCollectionId && this.selectedActivityType && this.selectedActivityId && date) {
       const facilityKey = `${this.selectedCollectionId}#${this.selectedActivityType}#${this.selectedActivityId}`;
       if (!this.waitingRoomService.hasValidAdmission(facilityKey, date)) {
-        window.location.href = this.waitingRoomService.buildWaitingRoomUrl(
-          this.selectedCollectionId,
-          this.selectedActivityType,
-          this.selectedActivityId,
-          date,
-          this.buildReturnUrlWithSelections(),
-          this.facility?.displayName || ''
-        );
+        this.goToWaitingRoom(date);
         return;
       }
     }
@@ -720,6 +713,11 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
       // Redirect to cart on success
       await this.router.navigate(['/cart']);
     } catch (error: any) {
+      // The waiting room opened after this page last checked for it.
+      if (error?.waitingRoom) {
+        this.goToWaitingRoom(date);
+        return;
+      }
       console.error('Error creating booking:', error);
       const retryAt = parseHoldRetryAt(error);
       if (retryAt && retryAt > this.serverTime.now()) {
@@ -738,6 +736,19 @@ export class FacilityDetailsComponent implements OnInit, AfterViewInit, OnDestro
         'Failed to create booking. Please try again.';
       this.toastService.addMessage(errorMessage, 'Error', ToastTypes.ERROR);
     }
+  }
+
+  // Sends the facility's own queue details; the waiting room page falls back to
+  // the site-wide queue when the facility has none.
+  private goToWaitingRoom(date: string): void {
+    window.location.href = this.waitingRoomService.buildWaitingRoomUrl(
+      this.selectedCollectionId || '',
+      this.selectedActivityType || '',
+      this.selectedActivityId || '',
+      date,
+      this.buildReturnUrlWithSelections(),
+      this.facility?.displayName || ''
+    );
   }
 
   // Prompt the user before replacing an existing cart item. Resolves true if they
